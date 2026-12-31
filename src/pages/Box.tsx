@@ -54,8 +54,11 @@ export function Box() {
   const moveToTeam = async (p: PokemonInBox) => {
     const profile = await getActiveProfile();
     const profileId = profile?.id || 1;
+    // Obtener el teamId activo
+    const activeSetup = await db.teamSetups.where({ profileId, isActive: true }).first();
+    const activeTeamId = activeSetup?.id || 1;
     // Verificar si hay espacio en el equipo
-    const team = await db.team.where('profileId').equals(profileId).toArray();
+    const team = await db.team.where({ profileId, teamId: activeTeamId }).toArray();
     if (team.length >= 6) {
       alert('El equipo está lleno (máx 6).');
       return;
@@ -64,7 +67,7 @@ export function Box() {
     await db.box.delete(p.id!);
     await db.team.add({
       profileId,
-      teamId: 1,
+      teamId: activeTeamId,
       pokemonId: p.pokemonId,
       name: p.name,
       speciesName: p.speciesName,

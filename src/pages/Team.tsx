@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Edit, ChevronDown, ChevronUp, FolderPlus, Users } from 'lucide-react';
+import { Plus, Trash2, Edit, ChevronDown, ChevronUp, FolderPlus, Users, Box } from 'lucide-react';
 import { clsx } from 'clsx';
 import { getActiveProfile } from '../db';
 import { loadPokemonData } from '../data/pokemon';
@@ -169,6 +169,32 @@ export function Team() {
     saveTeam(newTeam);
   };
 
+  const moveToBox = async (index: number) => {
+    const profile = await getActiveProfile();
+    const profileId = profile?.id || 1;
+    const pokemon = team[index];
+    // Guardar en caja
+    await db.box.add({
+      profileId,
+      pokemonId: pokemon.pokemonId,
+      name: pokemon.name,
+      speciesName: pokemon.speciesName,
+      level: pokemon.level,
+      hp: pokemon.hp,
+      defense: pokemon.defense,
+      moves: pokemon.moves,
+      status: pokemon.status,
+      statStages: pokemon.statStages,
+      heldItem: pokemon.heldItem,
+      caughtAt: new Date(),
+      caughtWith: 'Equipo',
+      location: 'Equipo',
+    });
+    // Quitar del equipo
+    const newTeam = team.filter((_, i) => i !== index);
+    saveTeam(newTeam);
+  };
+
   const updatePokemon = (index: number, updates: Partial<PokemonInTeam>) => {
     const newTeam = [...team];
     newTeam[index] = { ...newTeam[index], ...updates };
@@ -250,6 +276,7 @@ export function Team() {
             onEdit={() => setEditingIndex(i)}
             onMoveUp={() => i > 0 && reorderTeam(i, i - 1)}
             onMoveDown={() => i < team.length - 1 && reorderTeam(i, i + 1)}
+            onMoveToBox={() => moveToBox(i)}
             isActive={p.isActive}
             useAnimatedSprites={useAnimatedSprites}
           />
@@ -391,6 +418,7 @@ function TeamPokemonCard({
   onEdit,
   onMoveUp,
   onMoveDown,
+  onMoveToBox,
   isActive,
   useAnimatedSprites = true,
 }: any) {
@@ -419,10 +447,11 @@ function TeamPokemonCard({
           {isActive && <span className="text-xs text-pokemon-red bg-pokemon-red/10 px-2 py-0.5 rounded">ACTIVO</span>}
         </div>
         <div className="flex items-center gap-1">
-          <button onClick={onMoveUp} disabled={index === 0} className="p-1 text-gray-400 hover:text-pokemon-red disabled:opacity-30"><ChevronUp className="w-4 h-4" /></button>
-          <button onClick={onMoveDown} disabled={false} className="p-1 text-gray-400 hover:text-pokemon-red"><ChevronDown className="w-4 h-4" /></button>
-          <button onClick={onEdit} className="p-1 text-gray-400 hover:text-pokemon-blue"><Edit className="w-4 h-4" /></button>
-          <button onClick={onRemove} className="p-1 text-gray-400 hover:text-pokemon-red"><Trash2 className="w-4 h-4" /></button>
+          <button onClick={onMoveUp} disabled={index === 0} className="p-1 text-gray-400 hover:text-pokemon-red disabled:opacity-30" title="Subir"><ChevronUp className="w-4 h-4" /></button>
+          <button onClick={onMoveDown} disabled={index === 5} className="p-1 text-gray-400 hover:text-pokemon-red" title="Bajar"><ChevronDown className="w-4 h-4" /></button>
+          <button onClick={onEdit} className="p-1 text-gray-400 hover:text-pokemon-blue" title="Editar"><Edit className="w-4 h-4" /></button>
+          <button onClick={onMoveToBox} className="p-1 text-gray-400 hover:text-pokemon-blue" title="Enviar a Caja"><Box className="w-4 h-4" /></button>
+          <button onClick={onRemove} className="p-1 text-gray-400 hover:text-pokemon-red" title="Eliminar"><Trash2 className="w-4 h-4" /></button>
         </div>
       </div>
 
