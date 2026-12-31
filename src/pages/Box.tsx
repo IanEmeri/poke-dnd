@@ -6,6 +6,7 @@ import type { PokemonInBox } from '../db';
 import { loadPokemonData } from '../data/pokemon';
 import type { PokemonData } from '../data/pokemon';
 import { getActiveProfile } from '../db';
+import { getPokemonSprite } from '../utils/sprites';
 
 export function Box() {
   const [box, setBox] = useState<PokemonInBox[]>([]);
@@ -15,6 +16,7 @@ export function Box() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [profile, setProfile] = useState<{ backgrounds?: { box?: string }; settings?: { useAnimatedSprites: boolean } } | null>(null);
 
   useEffect(() => {
     const loadData = async () => {
@@ -24,6 +26,7 @@ export function Box() {
       setBox(b);
       const data = await loadPokemonData();
       setPokemonData(data);
+      if (profile) setProfile(profile);
     };
     loadData();
   }, []);
@@ -37,6 +40,9 @@ export function Box() {
       if (sortBy === 'level') return dir * (a.level - b.level);
       return dir * (new Date(a.caughtAt).getTime() - new Date(b.caughtAt).getTime());
     });
+
+  const useAnimatedSprites = profile?.settings?.useAnimatedSprites ?? true;
+  const backgroundImage = profile?.backgrounds?.box;
 
   const releasePokemon = async (id: number) => {
     if (confirm('¿Liberar a este Pokémon? No se puede deshacer.')) {
@@ -58,6 +64,7 @@ export function Box() {
     await db.box.delete(p.id!);
     await db.team.add({
       profileId,
+      teamId: 1,
       pokemonId: p.pokemonId,
       name: p.name,
       speciesName: p.speciesName,
@@ -76,7 +83,7 @@ export function Box() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" style={backgroundImage ? { backgroundImage: `url(${backgroundImage})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' } : {}}>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-gray-900">Caja Pokémon</h1>
         <div className="flex flex-wrap items-center gap-3">
@@ -129,6 +136,7 @@ export function Box() {
                   db.box.update(p.id!, updates);
                   setEditingId(null);
                 }}
+                useAnimatedSprites={useAnimatedSprites}
               />
             );
           })}
@@ -161,6 +169,7 @@ export function Box() {
                     db.box.update(p.id!, updates);
                     setEditingId(null);
                   }}
+                  useAnimatedSprites={useAnimatedSprites}
                 />
               );
             })}
@@ -178,9 +187,10 @@ export function Box() {
   );
 }
 
-function BoxPokemonCard({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSaveEdit }: any) {
+function BoxPokemonCard({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSaveEdit, useAnimatedSprites = true }: any) {
   const hpPercent = (pokemon.hp.current / pokemon.hp.max) * 100;
   const hpColor = hpPercent > 50 ? 'bg-pokemon-green' : hpPercent > 20 ? 'bg-pokemon-yellow' : 'bg-pokemon-red';
+  const spriteUrl = getPokemonSprite(pokemon.pokemonId, { animated: useAnimatedSprites });
 
   if (editing) {
     return (
@@ -204,10 +214,20 @@ function BoxPokemonCard({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onS
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-3 hover:shadow-md transition-shadow">
       <div className="flex items-start justify-between mb-2">
-        <div>
-          <div className="font-semibold text-gray-900">{pokemon.name}</div>
-          {pokemon.name !== pokemon.speciesName && <div className="text-xs text-gray-500">{pokemon.speciesName}</div>}
-          <div className="text-xs text-gray-400">#{pokemon.pokemonId.toString().padStart(4, '0')}</div>
+        <div className="flex items-center gap-2">
+          <img
+            src={spriteUrl}
+            alt={pokemon.speciesName}
+            className="w-10 h-10 image-rendering-pixelated object-contain"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.pokemonId}.png`;
+            }}
+          />
+          <div>
+            <div className="font-semibold text-gray-900">{pokemon.name}</div>
+            {pokemon.name !== pokemon.speciesName && <div className="text-xs text-gray-500">{pokemon.speciesName}</div>}
+            <div className="text-xs text-gray-400">#{pokemon.pokemonId.toString().padStart(4, '0')}</div>
+          </div>
         </div>
         <div className="flex gap-1">
           <button onClick={onMoveToTeam} className="p-1 text-pokemon-blue hover:bg-pokemon-blue/10 rounded" title="Al equipo">↑</button>
@@ -240,7 +260,8 @@ function BoxPokemonCard({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onS
   );
 }
 
-function BoxPokemonRow({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSaveEdit }: any) {
+function BoxPokemonRow({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSaveEdit, useAnimatedSprites = true }: any) {
+  const spriteUrl = getPokemonSprite(pokemon.pokemonId, { animated: useAnimatedSprites });
   if (editing) {
     return (
       <div className="p-2 bg-pokemon-red/5">
@@ -265,6 +286,14 @@ function BoxPokemonRow({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSa
   return (
     <div className="p-3 hover:bg-gray-50 grid grid-cols-12 gap-2 items-center">
       <div className="col-span-2 flex items-center gap-2">
+        <img
+          src={spriteUrl}
+          alt={pokemon.speciesName}
+          className="w-8 h-8 image-rendering-pixelated object-contain"
+          onError={(e) => {
+            (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.pokemonId}.png`;
+          }}
+        />
         <span className="font-medium text-gray-900">{pokemon.name}</span>
         {pokemon.name !== pokemon.speciesName && <span className="text-xs text-gray-500">({pokemon.speciesName})</span>}
       </div>

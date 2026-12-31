@@ -29,11 +29,30 @@ export interface TrainerProfile {
   trainerClass?: string;
   // Imagen/avatar
   avatarUrl?: string;
+  // Personalización de fondos
+  backgrounds?: {
+    team?: string;
+    box?: string;
+    pokedex?: string;
+  };
+  // Configuración de la app
+  settings?: {
+    useAnimatedSprites: boolean;
+  };
+}
+
+export interface TeamSetup {
+  id?: number;
+  profileId: number;
+  name: string;
+  isActive: boolean;
+  createdAt: Date;
 }
 
 export interface PokemonInTeam {
   id?: number;
   profileId: number;
+  teamId: number;           // Referencia al equipo
   // Datos base del Pokémon
   pokemonId: number;          // ID nacional (1-1025)
   name: string;               // Nombre (puede ser apodo)
@@ -125,15 +144,17 @@ class AppDB extends Dexie {
   box!: Table<PokemonInBox, number>;
   pokedex!: Table<PokedexEntry, number>;
   combatLog!: Table<CombatLog, number>;
+  teamSetups!: Table<TeamSetup, number>;
 
   constructor() {
     super('PokemonDND_DB');
-    this.version(1).stores({
+    this.version(2).stores({
       profiles: '++id, name, createdAt, updatedAt',
-      team: '++id, profileId, pokemonId, slot, isActive',
+      team: '++id, profileId, teamId, pokemonId, slot, isActive',
       box: '++id, profileId, pokemonId, caughtAt',
       pokedex: '++id, profileId, pokemonId, [profileId+pokemonId]',
       combatLog: '++id, profileId, timestamp, round',
+      teamSetups: '++id, profileId, name, isActive',
     });
   }
 }

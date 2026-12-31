@@ -35,6 +35,9 @@ export function getPokemonSprite(id: number, options?: {
 }): string {
   const { animated = true, shiny = false, artwork = false } = options || {};
 
+  // Si se pide que use la configuración del perfil, lo haremos desde el componente que llama
+  // Esta función es puramente para obtener la URL
+
   if (artwork) {
     return shiny
       ? SPRITE_SOURCES.officialArtworkShiny(id)

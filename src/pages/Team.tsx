@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trash2, Edit, ChevronDown, ChevronUp } from 'lucide-react';
+import { Plus, Trash2, Edit, ChevronDown, ChevronUp, FolderPlus, Users } from 'lucide-react';
 import { clsx } from 'clsx';
 import { getActiveProfile } from '../db';
 import { loadPokemonData } from '../data/pokemon';
 import type { PokemonData } from '../data/pokemon';
 import { db } from '../db';
-import type { PokemonInTeam } from '../db';
+import type { PokemonInTeam, TeamSetup } from '../db';
 import { getPokemonSprite } from '../utils/sprites';
 
 const STAT_LABELS = {
@@ -16,12 +16,20 @@ const STAT_LABELS = {
 };
 
 export function Team() {
-  const [profile, setProfile] = useState<{ name: string; attributes: any } | null>(null);
+  const [profile, setProfile] = useState<{ name: string; attributes: any; settings?: { useAnimatedSprites: boolean }; backgrounds?: { team?: string } } | null>(null);
   const [team, setTeam] = useState<PokemonInTeam[]>([]);
   const [pokemonData, setPokemonData] = useState<PokemonData[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  // Multi-team support
+  const [teamSetups, setTeamSetups] = useState<TeamSetup[]>([]);
+  const [activeTeamId, setActiveTeamId] = useState<number | null>(null);
+  const [showTeamManager, setShowTeamManager] = useState(false);
+  const [newTeamName, setNewTeamName] = useState('');
+
+  const useAnimatedSprites = profile?.settings?.useAnimatedSprites ?? true;
+  const backgroundImage = profile?.backgrounds?.team;
 
   // Cargar perfil y equipo
   useEffect(() => {
@@ -33,18 +41,81 @@ export function Team() {
       setTeam(t.sort((a, b) => a.slot - b.slot));
       const data = await loadPokemonData();
       setPokemonData(data);
+      const setups = await db.teamSetups.toArray();
+      setTeamSetups(setups.filter(s => s.isActive));
+      const active = setups.find(s => s.isActive);
+      if (active) setActiveTeamId(active.id!);
     };
     loadData();
   }, []);
 
   // Guardar cambios en equipo
-  const saveTeam = async (newTeam: PokemonInTeam[]) => {
+  const saveTeam = async (newTeam: PokemonInTeam[], teamId?: number) => {
     const profile = await getActiveProfile();
     const profileId = profile?.id || 1;
-    await db.team.clear();
-    await db.team.bulkPut(newTeam.map((p, i) => ({ ...p, profileId, slot: i })));
-    const t = await db.team.toArray();
+    const targetTeamId = teamId || activeTeamId || 1;
+    await db.team.where({ profileId, teamId: targetTeamId }).delete();
+    await db.team.bulkPut(newTeam.map((p, i) => ({ ...p, profileId, teamId: targetTeamId, slot: i })));
+    const t = await db.team.where({ profileId, teamId: targetTeamId }).toArray();
     setTeam(t.sort((a, b) => a.slot - b.slot));
+  };
+
+  const loadTeam = async (teamId: number) => {
+    const profile = await getActiveProfile();
+    const profileId = profile?.id || 1;
+    const t = await db.team.where({ profileId, teamId }).toArray();
+    setTeam(t.sort((a, b) => a.slot - b.slot));
+    setActiveTeamId(teamId);
+    // Marcar este como activo en BD
+    await db.teamSetups.update(teamId, { isActive: true });
+    // Desactivar los demás
+    const others = await db.teamSetups.where({ profileId }).filter(s => s.id !== teamId).toArray();
+    for (const other of others) {
+      await db.teamSetups.update(other.id!, { isActive: false });
+    }
+    const setups = await db.teamSetups.toArray();
+    setTeamSetups(setups.filter(s => s.isActive || s.id === teamId));
+  };
+
+  const createTeamSetup = async () => {
+    if (!newTeamName.trim()) return;
+    const profile = await getActiveProfile();
+    const profileId = profile?.id || 1;
+    // Desactivar otros
+    const currentSetups = await db.teamSetups.where({ profileId }).toArray();
+    for (const s of currentSetups) {
+      await db.teamSetups.update(s.id!, { isActive: false });
+    }
+    const id = await db.teamSetups.add({
+      profileId,
+      name: newTeamName.trim(),
+      isActive: true,
+      createdAt: new Date(),
+    });
+    const setups = await db.teamSetups.toArray();
+    setTeamSetups(setups);
+    setActiveTeamId(id);
+    setNewTeamName('');
+    setShowTeamManager(false);
+    setTeam([]); // Equipo nuevo vacío
+  };
+
+  const deleteTeamSetup = async (teamId: number) => {
+    const profile = await getActiveProfile();
+    const profileId = profile?.id || 1;
+    await db.team.where({ profileId, teamId }).delete();
+    await db.teamSetups.delete(teamId);
+    const setups = await db.teamSetups.toArray();
+    setTeamSetups(setups);
+    if (activeTeamId === teamId) {
+      const next = setups[0];
+      if (next) {
+        await loadTeam(next.id!);
+      } else {
+        setTeam([]);
+        setActiveTeamId(null);
+      }
+    }
   };
 
   const addPokemon = async (pkmn: PokemonData, nickname?: string) => {
@@ -53,6 +124,7 @@ export function Team() {
     const species = pokemonData.find(p => p.id === pkmn.id)!;
     const newMon: PokemonInTeam = {
       profileId,
+      teamId: activeTeamId || 1,
       pokemonId: pkmn.id,
       name: nickname || pkmn.nombre,
       speciesName: pkmn.nombre,
@@ -124,14 +196,31 @@ export function Team() {
   const filteredPokemon = pokemonData
     .filter(p => p.nombre.toLowerCase().includes(searchQuery.toLowerCase()));
 
+  const activeTeam = teamSetups.find(t => t.id === activeTeamId);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" style={backgroundImage ? { backgroundImage: `url(${backgroundImage})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' } : {}}>
+      {/* Header con selector de equipo */}
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Mi Equipo</h1>
-        <button onClick={() => setShowAddModal(true)} className="bg-pokemon-red text-white px-4 py-2 rounded-xl font-semibold flex items-center gap-2 hover:bg-pokemon-red/90">
-          <Plus className="w-5 h-5" />
-          Añadir Pokémon
-        </button>
+        <div className="flex items-center gap-4">
+          <h1 className="text-2xl font-bold text-gray-900">Mi Equipo</h1>
+          {activeTeam && (
+            <span className="bg-pokemon-red/10 text-pokemon-red px-3 py-1 rounded-full text-sm font-medium flex items-center gap-2">
+              <Users className="w-4 h-4" />
+              {activeTeam.name}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setShowTeamManager(true)} className="bg-gray-100 text-gray-700 px-3 py-2 rounded-xl font-semibold hover:bg-gray-200 flex items-center gap-2">
+            <FolderPlus className="w-4 h-4" />
+            Equipos
+          </button>
+          <button onClick={() => setShowAddModal(true)} className="bg-pokemon-red text-white px-4 py-2 rounded-xl font-semibold flex items-center gap-2 hover:bg-pokemon-red/90">
+            <Plus className="w-5 h-5" />
+            Añadir Pokémon
+          </button>
+        </div>
       </div>
 
       {profile && (
@@ -162,6 +251,7 @@ export function Team() {
             onMoveUp={() => i > 0 && reorderTeam(i, i - 1)}
             onMoveDown={() => i < team.length - 1 && reorderTeam(i, i + 1)}
             isActive={p.isActive}
+            useAnimatedSprites={useAnimatedSprites}
           />
         ))}
 
@@ -227,6 +317,68 @@ export function Team() {
           onSave={(updates: Partial<PokemonInTeam>) => updatePokemon(editingIndex, updates)}
         />
       )}
+
+      {/* Modal gestor de equipos */}
+      {showTeamManager && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold">Gestor de Equipos</h2>
+              <button onClick={() => setShowTeamManager(false)} className="text-gray-500 hover:text-gray-700 text-2xl">×</button>
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Nuevo equipo</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newTeamName}
+                  onChange={e => setNewTeamName(e.target.value)}
+                  placeholder="Nombre del equipo (ej: Equipo Competitivo)"
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-pokemon-red"
+                />
+                <button onClick={createTeamSetup} className="bg-pokemon-red text-white px-4 py-2 rounded-xl font-semibold hover:bg-pokemon-red/90 flex items-center gap-2">
+                  <Plus className="w-4 h-4" />
+                  Crear
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {teamSetups.map(setup => (
+                <div key={setup.id} className={clsx('p-3 rounded-xl border flex items-center justify-between', setup.id === activeTeamId ? 'border-pokemon-red bg-pokemon-red/5' : 'border-gray-200')}>
+                  <div className="flex items-center gap-3">
+                    <div className={clsx('w-2 h-2 rounded-full', setup.isActive ? 'bg-pokemon-green' : 'bg-gray-300')} />
+                    <div>
+                      <div className="font-medium text-gray-900">{setup.name}</div>
+                      <div className="text-xs text-gray-500">Creado: {new Date(setup.createdAt).toLocaleDateString()}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {setup.id !== activeTeamId && (
+                      <button onClick={() => { loadTeam(setup.id!); setShowTeamManager(false); }} className="px-3 py-1 text-sm bg-pokemon-green text-white rounded-lg hover:bg-pokemon-green/90">
+                        Cargar
+                      </button>
+                    )} else {
+                      <span className="px-3 py-1 text-sm bg-gray-200 text-gray-600 rounded-lg">Activo</span>
+                    }
+                    {teamSetups.length > 1 && (
+                      <button onClick={() => deleteTeamSetup(setup.id!)} className="p-1 text-gray-400 hover:text-pokemon-red" title="Eliminar equipo">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {teamSetups.length === 0 && (
+                <div className="text-center py-4 text-gray-500">
+                  No hay equipos guardados. Crea uno arriba.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -240,10 +392,11 @@ function TeamPokemonCard({
   onMoveUp,
   onMoveDown,
   isActive,
+  useAnimatedSprites = true,
 }: any) {
   const hpPercent = (pokemon.hp.current / pokemon.hp.max) * 100;
   const hpColor = hpPercent > 50 ? 'bg-pokemon-green' : hpPercent > 20 ? 'bg-pokemon-yellow' : 'bg-pokemon-red';
-  const spriteUrl = getPokemonSprite(pokemon.pokemonId, { animated: true });
+  const spriteUrl = getPokemonSprite(pokemon.pokemonId, { animated: useAnimatedSprites });
 
   return (
     <div className={clsx('bg-white rounded-2xl border shadow-sm overflow-hidden', isActive && 'ring-2 ring-pokemon-red')}>

@@ -15,6 +15,7 @@ export function Pokedex() {
   const [filterStatus, setFilterStatus] = useState<'all' | 'seen' | 'caught' | 'missing'>('all');
   const [selectedPokemon, setSelectedPokemon] = useState<PokemonData | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [profile, setProfile] = useState<{ settings?: { useAnimatedSprites: boolean }; backgrounds?: { pokedex?: string } } | null>(null);
 
   useEffect(() => {
     const loadData = async () => {
@@ -24,6 +25,7 @@ export function Pokedex() {
       setPokemonData(data);
       const p = await db.pokedex.where('profileId').equals(profileId).toArray();
       setPokedex(p);
+      if (profile) setProfile(profile);
     };
     loadData();
   }, []);
@@ -77,9 +79,11 @@ export function Pokedex() {
   const seenCount = pokedex.filter(e => e.seen).length;
   const caughtCount = pokedex.filter(e => e.caught).length;
   const total = pokemonData.length;
+  const useAnimatedSprites = profile?.settings?.useAnimatedSprites ?? true;
+  const backgroundImage = profile?.backgrounds?.pokedex;
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto p-4 bg-[#FDF6E2] min-h-screen text-[#2D2D2D] border-4 border-[#8B5A2B] rounded-lg shadow-2xl">
+    <div className="space-y-6 max-w-5xl mx-auto p-4 bg-[#FDF6E2] min-h-screen text-[#2D2D2D] border-4 border-[#8B5A2B] rounded-lg shadow-2xl" style={backgroundImage ? { backgroundImage: `url(${backgroundImage})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' } : {}}>
       {/* Medieval Header Title */}
       <div className="text-center border-b-2 border-[#8B5A2B] pb-4">
         <h1 className="text-3xl font-bold tracking-wider text-[#5C2C16] uppercase font-serif">Códice de Bestias (Pokédex)</h1>
@@ -140,6 +144,7 @@ export function Pokedex() {
                 onToggleSeen={() => toggleSeen(p.id)}
                 onToggleCaught={() => toggleCaught(p.id)}
                 onClick={() => isCaught(p.id) && setSelectedPokemon(p)}
+                useAnimatedSprites={useAnimatedSprites}
               />
             );
           })}
@@ -168,6 +173,7 @@ export function Pokedex() {
                   onToggleSeen={() => toggleSeen(p.id)}
                   onToggleCaught={() => toggleCaught(p.id)}
                   onClick={() => isCaught(p.id) && setSelectedPokemon(p)}
+                  useAnimatedSprites={useAnimatedSprites}
                 />
               );
             })}
@@ -180,16 +186,17 @@ export function Pokedex() {
         <PokedexDetailModal
           pokemon={selectedPokemon}
           onClose={() => setSelectedPokemon(null)}
+          useAnimatedSprites={useAnimatedSprites}
         />
       )}
     </div>
   );
 }
 
-function PokedexCard({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: any) {
+function PokedexCard({ pokemon, entry, onToggleSeen, onToggleCaught, onClick, useAnimatedSprites = true }: any) {
   const seen = entry?.seen ?? false;
   const caught = entry?.caught ?? false;
-  const spriteUrl = getPokemonSprite(pokemon.id, { animated: true });
+  const spriteUrl = getPokemonSprite(pokemon.id, { animated: useAnimatedSprites });
   const silhouetteUrl = getSilhouetteSprite(pokemon.id);
 
   return (
@@ -250,10 +257,10 @@ function PokedexCard({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: 
   );
 }
 
-function PokedexRow({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: any) {
+function PokedexRow({ pokemon, entry, onToggleSeen, onToggleCaught, onClick, useAnimatedSprites = true }: any) {
   const seen = entry?.seen ?? false;
   const caught = entry?.caught ?? false;
-  const spriteUrl = getPokemonSprite(pokemon.id, { animated: true });
+  const spriteUrl = getPokemonSprite(pokemon.id, { animated: useAnimatedSprites });
   const silhouetteUrl = getSilhouetteSprite(pokemon.id);
 
   return (
@@ -292,8 +299,8 @@ function PokedexRow({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: a
   );
 }
 
-function PokedexDetailModal({ pokemon, onClose }: any) {
-  const animatedUrl = getPokemonSprite(pokemon.id, { animated: true });
+function PokedexDetailModal({ pokemon, onClose, useAnimatedSprites = true }: any) {
+  const animatedUrl = getPokemonSprite(pokemon.id, { animated: useAnimatedSprites });
 
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4 font-serif">

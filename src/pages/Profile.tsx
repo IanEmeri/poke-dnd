@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { NavLink } from 'react-router-dom';
-import { ArrowRight, ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowRight, ArrowLeft, RefreshCw, Image, Camera } from 'lucide-react';
 import { clsx } from 'clsx';
 import { getActiveProfile, createProfile, updateProfile } from '../db';
 import type { TrainerProfile } from '../db';
@@ -43,6 +43,8 @@ export function Profile() {
   const [name, setName] = useState('');
   const [rolling, setRolling] = useState(false);
   const [rollResults, setRollResults] = useState<Record<string, number[]>>({});
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [backgroundPreviews, setBackgroundPreviews] = useState<{ team?: string; box?: string; pokedex?: string }>({});
 
   // Cargar perfil existente
   useEffect(() => {
@@ -52,6 +54,8 @@ export function Profile() {
         setAttributes(p.attributes);
         setSelectedClass(p.trainerClass || '');
         setName(p.name);
+        if (p.avatarUrl) setAvatarPreview(p.avatarUrl);
+        if (p.backgrounds) setBackgroundPreviews(p.backgrounds);
         setStep(3);
       }
     });
@@ -106,7 +110,61 @@ export function Profile() {
 
   const handleBack = () => setStep(s => Math.max(1, s - 1));
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return;
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      setAvatarPreview(base64);
+      if (profile) {
+        await updateProfile({ ...profile, avatarUrl: base64 });
+        setProfile({ ...profile, avatarUrl: base64 });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleBackgroundUpload = async (page: 'team' | 'box' | 'pokedex', e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return;
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const base64 = event.target?.result as string;
+      setBackgroundPreviews(prev => ({ ...prev, [page]: base64 }));
+      if (profile) {
+        const newBackgrounds = { ...profile.backgrounds, [page]: base64 };
+        await updateProfile({ ...profile, backgrounds: newBackgrounds });
+        setProfile({ ...profile, backgrounds: newBackgrounds });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const removeBackground = async (page: 'team' | 'box' | 'pokedex') => {
+    if (!profile) return;
+    const newBackgrounds = { ...profile.backgrounds };
+    delete newBackgrounds[page];
+    await updateProfile({ ...profile, backgrounds: newBackgrounds });
+    setProfile({ ...profile, backgrounds: newBackgrounds });
+    setBackgroundPreviews(prev => { const n = { ...prev }; delete n[page]; return n; });
+  };
+
+  const toggleAnimatedSprites = async () => {
+    if (!profile) return;
+    const newSetting = !profile.settings?.useAnimatedSprites;
+    const newSettings = { ...profile.settings, useAnimatedSprites: newSetting };
+    await updateProfile({ ...profile, settings: newSettings });
+    setProfile({ ...profile, settings: newSettings });
+  };
+
   if (step === 3 && profile) {
+    const useAnimated = profile.settings?.useAnimatedSprites ?? true;
+
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
@@ -116,7 +174,71 @@ export function Profile() {
           </button>
         </div>
 
+        {/* Avatar y Configuración */}
         <div className="grid md:grid-cols-3 gap-6">
+          {/* Avatar */}
+          <div className="md:col-span-1 space-y-4">
+            <h2 className="text-xl font-semibold text-gray-900">Avatar</h2>
+            <div className="bg-white p-4 rounded-xl border border-gray-200 text-center">
+              <div className="relative w-32 h-32 mx-auto mb-4 rounded-full overflow-hidden border-2 border-gray-200 bg-gray-50">
+                {avatarPreview ? (
+                  <img src={avatarPreview} alt="Avatar" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <Image className="w-16 h-16 text-gray-300" />
+                  </div>
+                )}
+              </div>
+              <label className="cursor-pointer">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarUpload}
+                  className="sr-only"
+                />
+                <button type="button" className="inline-flex items-center gap-2 px-4 py-2 bg-pokemon-red text-white rounded-xl font-semibold hover:bg-pokemon-red/90">
+                  <Camera className="w-4 h-4" />
+                  {avatarPreview ? 'Cambiar' : 'Subir foto'}
+                </button>
+              </label>
+              {avatarPreview && (
+                <button onClick={async () => {
+                  if (profile) {
+                    await updateProfile({ ...profile, avatarUrl: undefined });
+                    setProfile({ ...profile, avatarUrl: undefined });
+                    setAvatarPreview(null);
+                  }
+                }} className="mt-2 text-sm text-pokemon-red hover:underline">
+                  Eliminar avatar
+                </button>
+              )}
+            </div>
+
+            {/* Configuración de sprites */}
+            <h2 className="text-xl font-semibold text-gray-900">Sprites</h2>
+            <div className="bg-white p-4 rounded-xl border border-gray-200">
+              <label className="flex items-center justify-between cursor-pointer">
+                <div>
+                  <div className="font-medium text-gray-900">Sprites animados</div>
+                  <div className="text-sm text-gray-500">GIFs animados (Gen 1-5). Desactivar para PNG estáticos y ahorrar memoria.</div>
+                </div>
+                <button
+                  onClick={toggleAnimatedSprites}
+                  className={clsx(
+                    'relative w-12 h-7 rounded-full transition-colors flex items-center p-1',
+                    useAnimated ? 'bg-pokemon-green' : 'bg-gray-300'
+                  )}
+                  aria-label={useAnimated ? 'Activado' : 'Desactivado'}
+                >
+                  <span className={clsx(
+                    'w-5 h-5 rounded-full bg-white shadow-md transition-transform',
+                    useAnimated ? 'translate-x-5' : 'translate-x-0'
+                  )} />
+                </button>
+              </label>
+            </div>
+          </div>
+
           {/* Atributos */}
           <div className="md:col-span-2 space-y-4">
             <h2 className="text-xl font-semibold text-gray-900">Atributos</h2>
@@ -133,9 +255,12 @@ export function Profile() {
               ))}
             </div>
           </div>
+        </div>
 
+        {/* Clase y Fondos */}
+        <div className="grid md:grid-cols-3 gap-6">
           {/* Clase */}
-          <div className="space-y-4">
+          <div className="md:col-span-1 space-y-4">
             <h2 className="text-xl font-semibold text-gray-900">Clase</h2>
             <div className="bg-white p-4 rounded-xl border border-gray-200">
               <div className="font-semibold text-gray-900">{CLASSES.find(c => c.id === profile.trainerClass)?.name || 'Ninguna'}</div>
@@ -150,6 +275,51 @@ export function Profile() {
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+
+          {/* Fondos personalizados */}
+          <div className="md:col-span-2 space-y-4">
+            <h2 className="text-xl font-semibold text-gray-900">Fondos personalizados</h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {(['team', 'box', 'pokedex'] as const).map(page => {
+                const label = page === 'team' ? 'Equipo' : page === 'box' ? 'Caja' : 'Pokédex';
+                const preview = backgroundPreviews[page];
+                return (
+                  <div key={page} className="bg-white p-4 rounded-xl border border-gray-200">
+                    <div className="font-medium text-gray-900 mb-2">{label}</div>
+                    <div className="relative aspect-video rounded-lg overflow-hidden bg-gray-100 mb-2 border border-gray-200">
+                      {preview ? (
+                        <img src={preview} alt={`Fondo ${label}`} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">
+                          Sin fondo personalizado
+                        </div>
+                      )}
+                    </div>
+                    <label className="cursor-pointer block">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => handleBackgroundUpload(page, e)}
+                        className="sr-only"
+                      />
+                      <button type="button" className="w-full px-3 py-2 bg-gray-100 text-gray-700 rounded-lg font-medium hover:bg-gray-200 transition-colors flex items-center justify-center gap-2">
+                        <Image className="w-4 h-4" />
+                        {preview ? 'Cambiar' : 'Subir imagen'}
+                      </button>
+                    </label>
+                    {preview && (
+                      <button
+                        onClick={() => removeBackground(page)}
+                        className="w-full mt-2 px-3 py-1 text-sm text-pokemon-red hover:underline"
+                      >
+                        Eliminar fondo
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
