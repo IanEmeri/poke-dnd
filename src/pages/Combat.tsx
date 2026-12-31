@@ -37,17 +37,24 @@ export function Combat() {
   const [isCritical, setIsCritical] = useState(false);
 
   useEffect(() => {
-    getActiveProfile().then(p => {
-      if (p) setProfile(p);
-    });
-    db.team.where('profileId').equals(1).toArray().then(t => setTeam(t));
-    db.combatLog.where('profileId').equals(1).reverse().limit(50).toArray().then(l => setLogs(l.reverse()));
+    const loadData = async () => {
+      const profile = await getActiveProfile();
+      const profileId = profile?.id || 1;
+      if (profile) setProfile({ name: profile.name, attributes: profile.attributes });
+      const t = await db.team.where('profileId').equals(profileId).toArray();
+      setTeam(t);
+      const l = await db.combatLog.where('profileId').equals(profileId).reverse().limit(50).toArray();
+      setLogs(l.reverse());
+    };
+    loadData();
   }, []);
 
   const addLog = async (entry: Omit<CombatLog, 'id' | 'profileId' | 'timestamp'>) => {
+    const profile = await getActiveProfile();
+    const profileId = profile?.id || 1;
     const log: CombatLog = {
       ...entry,
-      profileId: 1,
+      profileId,
       timestamp: new Date(),
     };
     await db.combatLog.add(log);
@@ -122,7 +129,7 @@ export function Combat() {
     return total;
   };
 
-  const applyDamage = () => {
+  const applyDamage = async () => {
     if (selectedAttacker === 'player') {
       const newHP = Math.max(0, enemyHP - damage);
       setEnemyHP(newHP);
@@ -140,7 +147,9 @@ export function Combat() {
       if (attacker) {
         const newHP = Math.max(0, attacker.hp.current - damage);
         // Actualizar en DB
-        db.team.update(attacker.pokemon?.id || 0, { hp: { ...attacker.hp, current: newHP } });
+        const profile = await getActiveProfile();
+        const profileId = profile?.id || 1;
+        await db.team.where({ profileId, id: attacker.pokemon?.id }).modify({ hp: { ...attacker.hp, current: newHP } });
         setCombatants(prev => prev.map(c => c.id === 'player' ? { ...c, hp: { ...c.hp, current: newHP } } : c));
         addLog({
           round: currentRound,
@@ -188,11 +197,13 @@ export function Combat() {
     }
   };
 
-  const healPlayer = (amount: number) => {
+  const healPlayer = async (amount: number) => {
     const attacker = combatants.find(c => c.id === 'player');
     if (attacker) {
       const newHP = Math.min(attacker.hp.max, attacker.hp.current + amount);
-      db.team.update(attacker.pokemon?.id || 0, { hp: { ...attacker.hp, current: newHP } });
+      const profile = await getActiveProfile();
+      const profileId = profile?.id || 1;
+      await db.team.where({ profileId, id: attacker.pokemon?.id }).modify({ hp: { ...attacker.hp, current: newHP } });
       setCombatants(prev => prev.map(c => c.id === 'player' ? { ...c, hp: { ...c.hp, current: newHP } } : c));
       addLog({
         round: currentRound,

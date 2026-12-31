@@ -5,6 +5,7 @@ import { loadPokemonData } from '../data/pokemon';
 import type { PokemonData } from '../data/pokemon';
 import { db } from '../db';
 import type { PokedexEntry } from '../db';
+import { getActiveProfile } from '../db';
 
 export function Pokedex() {
   const [pokemonData, setPokemonData] = useState<PokemonData[]>([]);
@@ -15,8 +16,15 @@ export function Pokedex() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => {
-    loadPokemonData().then(setPokemonData);
-    db.pokedex.where('profileId').equals(1).toArray().then(p => setPokedex(p));
+    const loadData = async () => {
+      const profile = await getActiveProfile();
+      const profileId = profile?.id || 1;
+      const data = await loadPokemonData();
+      setPokemonData(data);
+      const p = await db.pokedex.where('profileId').equals(profileId).toArray();
+      setPokedex(p);
+    };
+    loadData();
   }, []);
 
   const getEntry = (id: number) => pokedex.find(e => e.pokemonId === id);
@@ -34,17 +42,21 @@ export function Pokedex() {
     });
 
   const toggleSeen = async (id: number) => {
+    const profile = await getActiveProfile();
+    const profileId = profile?.id || 1;
     const entry = getEntry(id);
     if (entry) {
       await db.pokedex.update(entry.id!, { seen: !entry.seen, lastSeenAt: new Date() });
       setPokedex(prev => prev.map(e => e.id === entry.id ? { ...e, seen: !e.seen, lastSeenAt: new Date() } : e));
     } else {
-      await db.pokedex.add({ profileId: 1, pokemonId: id, seen: true, caught: false, caughtCount: 0, lastSeenAt: new Date() });
-      setPokedex(prev => [...prev, { profileId: 1, pokemonId: id, seen: true, caught: false, caughtCount: 0, lastSeenAt: new Date() }]);
+      await db.pokedex.add({ profileId, pokemonId: id, seen: true, caught: false, caughtCount: 0, lastSeenAt: new Date() });
+      setPokedex(prev => [...prev, { profileId, pokemonId: id, seen: true, caught: false, caughtCount: 0, lastSeenAt: new Date() }]);
     }
   };
 
   const toggleCaught = async (id: number) => {
+    const profile = await getActiveProfile();
+    const profileId = profile?.id || 1;
     const entry = getEntry(id);
     if (entry) {
       const newCaught = !entry.caught;
@@ -56,8 +68,8 @@ export function Pokedex() {
       });
       setPokedex(prev => prev.map(e => e.id === entry.id ? { ...e, caught: newCaught, seen: newCaught ? true : e.seen, caughtCount: newCaught ? e.caughtCount + 1 : e.caughtCount } : e));
     } else {
-      await db.pokedex.add({ profileId: 1, pokemonId: id, seen: true, caught: true, caughtCount: 1, firstCaughtAt: new Date(), lastSeenAt: new Date() });
-      setPokedex(prev => [...prev, { profileId: 1, pokemonId: id, seen: true, caught: true, caughtCount: 1, firstCaughtAt: new Date(), lastSeenAt: new Date() }]);
+      await db.pokedex.add({ profileId, pokemonId: id, seen: true, caught: true, caughtCount: 1, firstCaughtAt: new Date(), lastSeenAt: new Date() });
+      setPokedex(prev => [...prev, { profileId, pokemonId: id, seen: true, caught: true, caughtCount: 1, firstCaughtAt: new Date(), lastSeenAt: new Date() }]);
     }
   };
 

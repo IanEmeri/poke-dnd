@@ -5,6 +5,7 @@ import { db } from '../db';
 import type { PokemonInBox } from '../db';
 import { loadPokemonData } from '../data/pokemon';
 import type { PokemonData } from '../data/pokemon';
+import { getActiveProfile } from '../db';
 
 export function Box() {
   const [box, setBox] = useState<PokemonInBox[]>([]);
@@ -16,8 +17,15 @@ export function Box() {
   const [editingId, setEditingId] = useState<number | null>(null);
 
   useEffect(() => {
-    db.box.where('profileId').equals(1).toArray().then(b => setBox(b));
-    loadPokemonData().then(setPokemonData);
+    const loadData = async () => {
+      const profile = await getActiveProfile();
+      const profileId = profile?.id || 1;
+      const b = await db.box.where('profileId').equals(profileId).toArray();
+      setBox(b);
+      const data = await loadPokemonData();
+      setPokemonData(data);
+    };
+    loadData();
   }, []);
 
   const filteredBox = box
@@ -38,8 +46,10 @@ export function Box() {
   };
 
   const moveToTeam = async (p: PokemonInBox) => {
+    const profile = await getActiveProfile();
+    const profileId = profile?.id || 1;
     // Verificar si hay espacio en el equipo
-    const team = await db.team.where('profileId').equals(1).toArray();
+    const team = await db.team.where('profileId').equals(profileId).toArray();
     if (team.length >= 6) {
       alert('El equipo está lleno (máx 6).');
       return;
@@ -47,7 +57,7 @@ export function Box() {
     // Mover a equipo
     await db.box.delete(p.id!);
     await db.team.add({
-      profileId: 1,
+      profileId,
       pokemonId: p.pokemonId,
       name: p.name,
       speciesName: p.speciesName,
