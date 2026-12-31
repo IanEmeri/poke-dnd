@@ -250,7 +250,14 @@ function TeamPokemonCard({
       {/* Header */}
       <div className={clsx('px-4 py-3 flex items-center justify-between', isActive ? 'bg-pokemon-red/10' : 'bg-gray-50')}>
         <div className="flex items-center gap-2">
-          <img src={spriteUrl} alt={pokemon.speciesName} className="w-10 h-10 image-rendering-pixelated" />
+          <img
+            src={spriteUrl}
+            alt={pokemon.speciesName}
+            className="w-10 h-10 image-rendering-pixelated object-contain"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.pokemonId}.png`;
+            }}
+          />
           <span className="text-sm font-bold text-pokemon-red">{index + 1}</span>
           <span className="font-semibold text-gray-900">{pokemon.name}</span>
           {pokemon.name !== pokemon.speciesName && (

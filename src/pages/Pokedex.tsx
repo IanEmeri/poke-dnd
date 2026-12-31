@@ -208,9 +208,24 @@ function PokedexCard({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: 
       <div className="text-center w-full">
         <div className="my-2 relative">
           {caught ? (
-            <img src={spriteUrl} alt={pokemon.nombre} className="w-24 h-24 mx-auto image-rendering-pixelated" />
+            <img
+              src={spriteUrl}
+              alt={pokemon.nombre}
+              className="w-24 h-24 mx-auto image-rendering-pixelated object-contain"
+              onError={(e) => {
+                // Fallback a sprite estático si falla el animado
+                (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.id}.png`;
+              }}
+            />
           ) : (
-            <img src={silhouetteUrl} alt="??" className="w-24 h-24 mx-auto brightness-0 contrast-200 opacity-30 image-rendering-pixelated" />
+            <img
+              src={silhouetteUrl}
+              alt="??"
+              className="w-24 h-24 mx-auto brightness-0 contrast-200 opacity-30 image-rendering-pixelated object-contain"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.id}.png`;
+              }}
+            />
           )}
         </div>
         <div className={clsx('font-serif font-bold text-sm truncate', caught ? 'text-[#2D2D2D]' : 'text-gray-400')}>
@@ -239,9 +254,23 @@ function PokedexRow({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: a
       <div className="col-span-2 font-mono text-sm text-[#7C5A3B]">#{pokemon.id.toString().padStart(4, '0')}</div>
       <div className="col-span-4 flex items-center gap-2">
         {caught ? (
-          <img src={spriteUrl} alt={pokemon.nombre} className="w-10 h-10 image-rendering-pixelated" />
+          <img
+            src={spriteUrl}
+            alt={pokemon.nombre}
+            className="w-10 h-10 image-rendering-pixelated object-contain"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.id}.png`;
+            }}
+          />
         ) : (
-          <img src={silhouetteUrl} alt="??" className="w-10 h-10 brightness-0 contrast-200 opacity-30 image-rendering-pixelated" />
+          <img
+            src={silhouetteUrl}
+            alt="??"
+            className="w-10 h-10 brightness-0 contrast-200 opacity-30 image-rendering-pixelated object-contain"
+            onError={(e) => {
+              (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.id}.png`;
+            }}
+          />
         )}
         <span className={clsx('font-serif font-semibold', caught ? 'text-[#2D2D2D]' : 'text-gray-500')}>{caught ? pokemon.nombre : '???'}</span>
       </div>

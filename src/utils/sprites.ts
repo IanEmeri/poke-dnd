@@ -42,7 +42,12 @@ export function getPokemonSprite(id: number, options?: {
   }
 
   if (animated) {
-    return SPRITE_SOURCES.showdown(id); // Showdown tiene animaciones más fluidas
+    // Los sprites animados de PokeAPI llegan hasta la Gen 5 (ID 649)
+    if (id <= 649) {
+      return SPRITE_SOURCES.animated(id);
+    }
+    // Para posteriores, usar artwork oficial o sprite estático
+    return artwork ? SPRITE_SOURCES.officialArtwork(id) : SPRITE_SOURCES.default(id);
   }
 
   return SPRITE_SOURCES.default(id);
