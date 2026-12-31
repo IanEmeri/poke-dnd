@@ -39,6 +39,8 @@ export interface TrainerProfile {
   settings?: {
     useAnimatedSprites: boolean;
   };
+  // Perfil activo actualmente
+  isActive?: boolean;
 }
 
 export interface TeamSetup {
@@ -148,8 +150,8 @@ class AppDB extends Dexie {
 
   constructor() {
     super('PokemonDND_DB');
-    this.version(2).stores({
-      profiles: '++id, name, createdAt, updatedAt',
+    this.version(3).stores({
+      profiles: '++id, name, createdAt, updatedAt, isActive',
       team: '++id, profileId, teamId, pokemonId, slot, isActive',
       box: '++id, profileId, pokemonId, caughtAt',
       pokedex: '++id, profileId, pokemonId, [profileId+pokemonId]',
@@ -163,18 +165,36 @@ export const db = new AppDB();
 
 // Helper para obtener perfil activo
 export async function getActiveProfile(): Promise<TrainerProfile | null> {
-  const profile = await db.profiles.orderBy('updatedAt').reverse().first();
-  return profile || null;
+  const profile = await db.profiles.filter(p => p.isActive === true).first();
+  if (profile) return profile;
+  // Fallback: el más reciente
+  const fallback = await db.profiles.orderBy('updatedAt').reverse().first();
+  return fallback || null;
+}
+
+export async function getAllProfiles(): Promise<TrainerProfile[]> {
+  return await db.profiles.orderBy('updatedAt').reverse().toArray();
+}
+
+export async function setActiveProfile(profileId: number): Promise<void> {
+  // Desactivar todos
+  const all = await db.profiles.toArray();
+  for (const p of all) {
+    await db.profiles.update(p.id!, { isActive: p.id === profileId });
+  }
 }
 
 export async function createProfile(name: string): Promise<TrainerProfile> {
   const now = new Date();
+  // Ver si ya hay un perfil activo
+  const active = await getActiveProfile();
   const profile: TrainerProfile = {
     name,
     createdAt: now,
     updatedAt: now,
     attributes: { fue: 10, des: 10, con: 10, int: 10, sab: 10, car: 10 },
     classBonuses: { fue: 0, des: 0, con: 0, int: 0, sab: 0, car: 0 },
+    isActive: !active, // Si no hay ninguno activo, este lo será
   };
   const id = await db.profiles.add(profile);
   return { ...profile, id };
@@ -183,4 +203,21 @@ export async function createProfile(name: string): Promise<TrainerProfile> {
 export async function updateProfile(profile: TrainerProfile): Promise<void> {
   profile.updatedAt = new Date();
   await db.profiles.put(profile);
+}
+
+export async function deleteProfile(profileId: number): Promise<void> {
+  await db.transaction('rw', [db.profiles, db.team, db.box, db.pokedex, db.combatLog, db.teamSetups], async () => {
+    await db.profiles.delete(profileId);
+    await db.team.where('profileId').equals(profileId).delete();
+    await db.box.where('profileId').equals(profileId).delete();
+    await db.pokedex.where('profileId').equals(profileId).delete();
+    await db.combatLog.where('profileId').equals(profileId).delete();
+    await db.teamSetups.where('profileId').equals(profileId).delete();
+    // Si borramos el activo, activar otro
+    const active = await getActiveProfile();
+    if (!active) {
+      const next = await db.profiles.orderBy('updatedAt').reverse().first();
+      if (next) await setActiveProfile(next.id!);
+    }
+  });
 }

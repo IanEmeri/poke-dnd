@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { NavLink } from 'react-router-dom';
-import { ArrowRight, ArrowLeft, RefreshCw, Image, Camera } from 'lucide-react';
+import { ArrowRight, ArrowLeft, RefreshCw, Image, Camera, Plus, Trash2, UserCheck, User } from 'lucide-react';
 import { clsx } from 'clsx';
-import { getActiveProfile, createProfile, updateProfile } from '../db';
+import { getActiveProfile, createProfile, updateProfile, getAllProfiles, setActiveProfile, deleteProfile } from '../db';
 import type { TrainerProfile } from '../db';
 
 const ATTR_LABELS: Record<keyof TrainerProfile['attributes'], string> = {
@@ -37,6 +37,7 @@ const CLASSES: Array<{ id: string; name: string; types: string[]; bonuses: Train
 export function Profile() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<TrainerProfile | null>(null);
+  const [profiles, setProfiles] = useState<TrainerProfile[]>([]);
   const [step, setStep] = useState(1); // 1: attrs, 2: class, 3: done
   const [attributes, setAttributes] = useState<TrainerProfile['attributes']>({ fue: 10, des: 10, con: 10, int: 10, sab: 10, car: 10 });
   const [selectedClass, setSelectedClass] = useState<string>('');
@@ -45,20 +46,25 @@ export function Profile() {
   const [rollResults, setRollResults] = useState<Record<string, number[]>>({});
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [backgroundPreviews, setBackgroundPreviews] = useState<{ team?: string; box?: string; pokedex?: string }>({});
+  const [showProfileSelector, setShowProfileSelector] = useState(false);
 
-  // Cargar perfil existente
+  // Cargar perfil existente y lista de perfiles
   useEffect(() => {
-    getActiveProfile().then(p => {
-      if (p) {
-        setProfile(p);
-        setAttributes(p.attributes);
-        setSelectedClass(p.trainerClass || '');
-        setName(p.name);
-        if (p.avatarUrl) setAvatarPreview(p.avatarUrl);
-        if (p.backgrounds) setBackgroundPreviews(p.backgrounds);
+    const loadData = async () => {
+      const active = await getActiveProfile();
+      const all = await getAllProfiles();
+      setProfiles(all);
+      if (active) {
+        setProfile(active);
+        setAttributes(active.attributes);
+        setSelectedClass(active.trainerClass || '');
+        setName(active.name);
+        if (active.avatarUrl) setAvatarPreview(active.avatarUrl);
+        if (active.backgrounds) setBackgroundPreviews(active.backgrounds);
         setStep(3);
       }
-    });
+    };
+    loadData();
   }, []);
 
   const rollAll = async () => {
@@ -168,10 +174,19 @@ export function Profile() {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-gray-900">{profile.name}</h1>
-          <button onClick={() => { setStep(1); setProfile(null); }} className="text-pokemon-red hover:underline">
-            Crear nuevo
-          </button>
+          <div className="flex items-center gap-4">
+            <h1 className="text-2xl font-bold text-gray-900">{profile.name}</h1>
+            {profile.isActive && <span className="bg-green-100 text-green-700 px-2 py-1 rounded-full text-xs font-medium">Activo</span>}
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setShowProfileSelector(true)} className="bg-gray-100 text-gray-700 px-3 py-2 rounded-xl font-semibold hover:bg-gray-200 flex items-center gap-2">
+              <UserCheck className="w-4 h-4" />
+              Perfiles
+            </button>
+            <button onClick={() => { setStep(1); setProfile(null); }} className="text-pokemon-red hover:underline">
+              Crear nuevo
+            </button>
+          </div>
         </div>
 
         {/* Avatar y Configuración */}
@@ -437,6 +452,64 @@ export function Profile() {
             <button onClick={handleNext} disabled={!selectedClass || !name.trim()} className="flex-1 px-4 py-3 bg-pokemon-red text-white rounded-xl font-semibold hover:bg-pokemon-red/90 disabled:opacity-50 flex items-center justify-center gap-2">
               Crear entrenador <ArrowRight className="w-4 h-4" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal selector de perfiles */}
+      {showProfileSelector && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold">Cambiar de Perfil</h2>
+              <button onClick={() => setShowProfileSelector(false)} className="text-gray-500 hover:text-gray-700 text-2xl">×</button>
+            </div>
+
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {profiles.map(p => (
+                <div key={p.id} className={clsx('p-3 rounded-xl border flex items-center justify-between', profile && p.id === profile.id ? 'border-pokemon-red bg-pokemon-red/5' : 'border-gray-200')}>
+                  <div className="flex items-center gap-3">
+                    {p.avatarUrl ? (
+                      <img src={p.avatarUrl} alt={p.name} className="w-10 h-10 rounded-full object-cover" />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center">
+                        <User className="w-5 h-5 text-gray-400" />
+                      </div>
+                    )}
+                    <div>
+                      <div className="font-medium text-gray-900">{p.name}</div>
+                      <div className="text-xs text-gray-500">{p.trainerClass ? CLASSES.find(c => c.id === p.trainerClass)?.name : 'Sin clase'}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {profile && p.id !== profile.id && (
+                      <button onClick={async () => { await setActiveProfile(p.id!); setShowProfileSelector(false); }} className="px-3 py-1 text-sm bg-pokemon-green text-white rounded-lg hover:bg-pokemon-green/90">
+                        Activar
+                      </button>
+                    )} else if (profile && p.id === profile.id) {
+                      <span className="px-3 py-1 text-sm bg-gray-200 text-gray-600 rounded-lg">Actual</span>
+                    }
+                    {profiles.length > 1 && (
+                      <button onClick={async () => { await deleteProfile(p.id!); setProfiles(prev => prev.filter(x => x.id !== p.id)); }} className="p-1 text-gray-400 hover:text-pokemon-red" title="Eliminar perfil">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {profiles.length === 0 && (
+                <div className="text-center py-4 text-gray-500">
+                  No hay perfiles. Crea uno arriba.
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 pt-4 border-t">
+              <button onClick={() => { setStep(1); setProfile(null); setShowProfileSelector(false); }} className="w-full px-4 py-2 bg-pokemon-red text-white rounded-xl font-semibold hover:bg-pokemon-red/90 flex items-center justify-center gap-2">
+                <Plus className="w-4 h-4" />
+                Crear nuevo perfil
+              </button>
+            </div>
           </div>
         </div>
       )}
