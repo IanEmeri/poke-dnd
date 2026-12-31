@@ -8,13 +8,12 @@ import { db } from '../db';
 import type { PokemonInTeam, TeamSetup } from '../db';
 import { getPokemonSprite } from '../utils/sprites';
 
-// Calcular HP máximo según nivel y defensa (regla del juego)
-// Base 15 en nivel 5, +3 PS por nivel, +1 por cada 2 de defensa sobre 10
-function calculateMaxHP(level: number, defense: number): number {
-  const baseHP = 15;
-  const hpPerLevel = 3;
-  const defenseBonus = Math.floor((defense - 10) / 2);
-  return baseHP + (level - 5) * hpPerLevel + defenseBonus * level;
+// Calcular HP máximo según nivel y CON del entrenador (regla del juego B3)
+// Vida base = 10 + 5 × nivel. CON suma +5 PS por punto de modificador.
+function calculateMaxHP(level: number, conModifier: number): number {
+  const baseHP = 10 + 5 * level;
+  const conBonus = conModifier * 5;
+  return Math.max(1, baseHP + conBonus);
 }
 
 const STAT_LABELS = {
@@ -146,7 +145,8 @@ export function Team() {
     const profile = await getActiveProfile();
     const profileId = profile?.id || 1;
     const species = pokemonData.find(p => p.id === pkmn.id)!;
-    const maxHP = calculateMaxHP(5, species.defensa);
+    const conMod = profile ? Math.floor((profile.attributes.con - 10) / 2) : 0;
+    const maxHP = calculateMaxHP(5, conMod);
     const newMon: PokemonInTeam = {
       profileId,
       teamId: activeTeamId || 1,
@@ -367,6 +367,7 @@ export function Team() {
           pokemon={team[editingIndex]}
           onClose={() => setEditingIndex(null)}
           onSave={(updates: Partial<PokemonInTeam>) => updatePokemon(editingIndex, updates)}
+          profile={profile}
         />
       )}
 
@@ -564,13 +565,14 @@ function TeamPokemonCard({
   );
 }
 
-function EditPokemonModal({ pokemon, onClose, onSave }: any) {
+function EditPokemonModal({ pokemon, onClose, onSave, profile }: any) {
   const [nickname, setNickname] = useState(pokemon.name);
   const [level, setLevel] = useState(pokemon.level);
   const [heldItem, setHeldItem] = useState(pokemon.heldItem || '');
 
-  // Recalcular HP cuando cambia el nivel
-  const newMaxHP = calculateMaxHP(level, pokemon.defense);
+  // Recalcular HP cuando cambia el nivel (usa CON del entrenador)
+  const conMod = profile ? Math.floor((profile.attributes.con - 10) / 2) : 0;
+  const newMaxHP = calculateMaxHP(level, conMod);
   const hpRatio = pokemon.hp.max > 0 ? pokemon.hp.current / pokemon.hp.max : 1;
   const newCurrentHP = Math.round(newMaxHP * hpRatio);
 

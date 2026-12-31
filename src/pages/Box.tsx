@@ -8,12 +8,12 @@ import type { PokemonData } from '../data/pokemon';
 import { getActiveProfile } from '../db';
 import { getPokemonSprite } from '../utils/sprites';
 
-// Calcular HP máximo según nivel y defensa (regla del juego)
-function calculateMaxHP(level: number, defense: number): number {
-  const baseHP = 15;
-  const hpPerLevel = 3;
-  const defenseBonus = Math.floor((defense - 10) / 2);
-  return baseHP + (level - 5) * hpPerLevel + defenseBonus * level;
+// Calcular HP máximo según nivel y CON del entrenador (regla del juego B3)
+// Vida base = 10 + 5 × nivel. CON suma +5 PS por punto de modificador.
+function calculateMaxHP(level: number, conModifier: number): number {
+  const baseHP = 10 + 5 * level;
+  const conBonus = conModifier * 5;
+  return Math.max(1, baseHP + conBonus);
 }
 
 export function Box() {
@@ -24,7 +24,7 @@ export function Box() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [profile, setProfile] = useState<{ backgrounds?: { box?: string }; settings?: { useAnimatedSprites: boolean } } | null>(null);
+  const [profile, setProfile] = useState<{ backgrounds?: { box?: string }; settings?: { useAnimatedSprites: boolean }; attributes?: { con: number } } | null>(null);
 
   useEffect(() => {
     const loadData = async () => {
@@ -71,8 +71,9 @@ export function Box() {
       alert('El equipo está lleno (máx 6).');
       return;
     }
-    // Recalcular HP al mover al equipo (por si cambió de nivel)
-    const maxHP = calculateMaxHP(p.level, p.defense);
+    // Recalcular HP al mover al equipo (usa CON del entrenador)
+    const conMod = profile ? Math.floor((profile.attributes.con - 10) / 2) : 0;
+    const maxHP = calculateMaxHP(p.level, conMod);
     const hpRatio = p.hp.max > 0 ? p.hp.current / p.hp.max : 1;
     const currentHP = Math.round(maxHP * hpRatio);
     // Mover a equipo
@@ -152,6 +153,7 @@ export function Box() {
                   setEditingId(null);
                 }}
                 useAnimatedSprites={useAnimatedSprites}
+                profile={profile}
               />
             );
           })}
@@ -185,6 +187,7 @@ export function Box() {
                     setEditingId(null);
                   }}
                   useAnimatedSprites={useAnimatedSprites}
+                  profile={profile}
                 />
               );
             })}
@@ -202,10 +205,11 @@ export function Box() {
   );
 }
 
-function BoxPokemonCard({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSaveEdit, useAnimatedSprites = true }: any) {
+function BoxPokemonCard({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSaveEdit, useAnimatedSprites = true, profile }: any) {
   const hpPercent = (pokemon.hp.current / pokemon.hp.max) * 100;
   const hpColor = hpPercent > 50 ? 'bg-pokemon-green' : hpPercent > 20 ? 'bg-pokemon-yellow' : 'bg-pokemon-red';
   const spriteUrl = getPokemonSprite(pokemon.pokemonId, { animated: useAnimatedSprites });
+  const conMod = profile ? Math.floor((profile.attributes.con - 10) / 2) : 0;
 
   if (editing) {
     return (
@@ -219,8 +223,8 @@ function BoxPokemonCard({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onS
           autoFocus
         />
         <div className="flex gap-1 mt-2">
-          <button onClick={() => onSaveEdit({ level: pokemon.level + 1, hp: { current: calculateMaxHP(pokemon.level + 1, pokemon.defense), max: calculateMaxHP(pokemon.level + 1, pokemon.defense) } })} className="flex-1 text-xs py-1 bg-pokemon-green text-white rounded">+Nv</button>
-          <button onClick={() => onSaveEdit({ level: Math.max(1, pokemon.level - 1), hp: { current: calculateMaxHP(Math.max(1, pokemon.level - 1), pokemon.defense), max: calculateMaxHP(Math.max(1, pokemon.level - 1), pokemon.defense) } })} className="flex-1 text-xs py-1 bg-pokemon-red text-white rounded">-Nv</button>
+          <button onClick={() => onSaveEdit({ level: pokemon.level + 1, hp: { current: calculateMaxHP(pokemon.level + 1, conMod), max: calculateMaxHP(pokemon.level + 1, conMod) } })} className="flex-1 text-xs py-1 bg-pokemon-green text-white rounded">+Nv</button>
+          <button onClick={() => onSaveEdit({ level: Math.max(1, pokemon.level - 1), hp: { current: calculateMaxHP(Math.max(1, pokemon.level - 1), conMod), max: calculateMaxHP(Math.max(1, pokemon.level - 1), conMod) } })} className="flex-1 text-xs py-1 bg-pokemon-red text-white rounded">-Nv</button>
         </div>
       </div>
     );
@@ -275,11 +279,12 @@ function BoxPokemonCard({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onS
   );
 }
 
-function BoxPokemonRow({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSaveEdit, useAnimatedSprites = true }: any) {
+function BoxPokemonRow({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSaveEdit, useAnimatedSprites = true, profile }: any) {
   const spriteUrl = getPokemonSprite(pokemon.pokemonId, { animated: useAnimatedSprites });
+  const conMod = profile ? Math.floor((profile.attributes.con - 10) / 2) : 0;
   if (editing) {
     const [editLevel, setEditLevel] = useState(pokemon.level);
-    const newMaxHP = calculateMaxHP(editLevel, pokemon.defense);
+    const newMaxHP = calculateMaxHP(editLevel, conMod);
     return (
       <div className="p-2 bg-pokemon-red/5">
         <input
