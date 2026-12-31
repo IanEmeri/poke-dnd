@@ -40,7 +40,7 @@ export function Team() {
     setTeam(newTeam.sort((a, b) => a.slot - b.slot));
   };
 
-  const addPokemon = (pkmn: PokemonData, nickname?: string) => {
+  const addPokemon = async (pkmn: PokemonData, nickname?: string) => {
     const species = pokemonData.find(p => p.id === pkmn.id)!;
     const newMon: PokemonInTeam = {
       profileId: 1,
@@ -56,7 +56,30 @@ export function Team() {
       slot: team.length,
       isActive: team.length === 0,
     };
-    saveTeam([...team, newMon]);
+    await saveTeam([...team, newMon]);
+
+    // Marcar como visto y capturado en la Pokédex automáticamente
+    const entry = await db.pokedex.where({ profileId: 1, pokemonId: pkmn.id }).first();
+    if (entry) {
+      await db.pokedex.update(entry.id!, {
+        seen: true,
+        caught: true,
+        caughtCount: entry.caughtCount + 1,
+        firstCaughtAt: entry.firstCaughtAt || new Date(),
+        lastSeenAt: new Date()
+      });
+    } else {
+      await db.pokedex.add({
+        profileId: 1,
+        pokemonId: pkmn.id,
+        seen: true,
+        caught: true,
+        caughtCount: 1,
+        firstCaughtAt: new Date(),
+        lastSeenAt: new Date()
+      });
+    }
+
     setShowAddModal(false);
   };
 

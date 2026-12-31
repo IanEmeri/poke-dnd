@@ -1,37 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  --color-pokemon-red: #E53935;
-  --color-pokemon-blue: #1E88E5;
-  --color-pokemon-yellow: #FDD835;
-  --color-pokemon-green: #43A047;
-  --color-pokemon-purple: #8E24AA;
-  --color-pokemon-orange: #FB8C00;
-  --color-pokemon-pink: #EC407A;
-  --color-pokemon-brown: #8D6E63;
-  --color-pokemon-gray: #90A4AE;
+  --color-parchment-light: #F4E4BC;
+  --color-parchment-dark: #D2B48C;
+  --color-medieval-stone: #4A4A4A;
+  --color-medieval-gold: #B8860B;
+
+  --color-pokemon-red: #8B0000; /* Rojo más oscuro/sangre */
+  --color-pokemon-blue: #000080;
+  --color-pokemon-yellow: #B8860B;
+  --color-pokemon-green: #2E8B57;
+  --color-pokemon-purple: #4B0082;
 }
 
 :root {
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-  color-scheme: light dark;
-  color: #1f2937;
-  background: #f9fafb;
+  font-family: 'Georgia', serif;
+  background: var(--color-parchment-light);
+  color: #2F2F2F;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-}
-
-#root {
-  width: 100%;
-  min-height: 100vh;
-}
-
-* {
-  box-sizing: border-box;
 }
