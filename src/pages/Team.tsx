@@ -8,6 +8,15 @@ import { db } from '../db';
 import type { PokemonInTeam, TeamSetup } from '../db';
 import { getPokemonSprite } from '../utils/sprites';
 
+// Calcular HP máximo según nivel y defensa (regla del juego)
+// Base 15 en nivel 5, +3 PS por nivel, +1 por cada 2 de defensa sobre 10
+function calculateMaxHP(level: number, defense: number): number {
+  const baseHP = 15;
+  const hpPerLevel = 3;
+  const defenseBonus = Math.floor((defense - 10) / 2);
+  return baseHP + (level - 5) * hpPerLevel + defenseBonus * level;
+}
+
 const STAT_LABELS = {
   attack: 'ATQ Fís',
   specialAttack: 'ATQ Esp',
@@ -50,6 +59,19 @@ export function Team() {
     };
     loadData();
   }, []);
+
+  // Recargar equipo cuando cambia el teamId activo
+  useEffect(() => {
+    if (activeTeamId) {
+      const loadTeamData = async () => {
+        const profile = await getActiveProfile();
+        const profileId = profile?.id || 1;
+        const t = await db.team.where({ profileId, teamId: activeTeamId }).toArray();
+        setTeam(t.sort((a, b) => a.slot - b.slot));
+      };
+      loadTeamData();
+    }
+  }, [activeTeamId]);
 
   // Guardar cambios en equipo
   const saveTeam = async (newTeam: PokemonInTeam[], teamId?: number) => {
@@ -124,6 +146,7 @@ export function Team() {
     const profile = await getActiveProfile();
     const profileId = profile?.id || 1;
     const species = pokemonData.find(p => p.id === pkmn.id)!;
+    const maxHP = calculateMaxHP(5, species.defensa);
     const newMon: PokemonInTeam = {
       profileId,
       teamId: activeTeamId || 1,
@@ -131,7 +154,7 @@ export function Team() {
       name: nickname || pkmn.nombre,
       speciesName: pkmn.nombre,
       level: 5,
-      hp: { current: 15 + (species.defensa === 10 ? 0 : 0), max: 15 },
+      hp: { current: maxHP, max: maxHP },
       defense: species.defensa,
       moves: [],
       statStages: { attack: 0, specialAttack: 0, defense: 0, speed: 0 },
@@ -432,28 +455,28 @@ function TeamPokemonCard({
     <div className={clsx('bg-white rounded-2xl border shadow-sm overflow-hidden', isActive && 'ring-2 ring-pokemon-red')}>
       {/* Header */}
       <div className={clsx('px-4 py-3 flex items-center justify-between', isActive ? 'bg-pokemon-red/10' : 'bg-gray-50')}>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <img
             src={spriteUrl}
             alt={pokemon.speciesName}
-            className="w-10 h-10 image-rendering-pixelated object-contain"
+            className="w-10 h-10 image-rendering-pixelated object-contain flex-shrink-0"
             onError={(e) => {
               (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.pokemonId}.png`;
             }}
           />
-          <span className="text-sm font-bold text-pokemon-red">{index + 1}</span>
-          <span className="font-semibold text-gray-900">{pokemon.name}</span>
+          <span className="text-sm font-bold text-pokemon-red flex-shrink-0">{index + 1}</span>
+          <span className="font-semibold text-gray-900 truncate">{pokemon.name}</span>
           {pokemon.name !== pokemon.speciesName && (
-            <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded">{pokemon.speciesName}</span>
+            <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded flex-shrink-0">{pokemon.speciesName}</span>
           )}
-          {isActive && <span className="text-xs text-pokemon-red bg-pokemon-red/10 px-2 py-0.5 rounded">ACTIVO</span>}
+          {isActive && <span className="text-xs text-pokemon-red bg-pokemon-red/10 px-2 py-0.5 rounded flex-shrink-0">ACTIVO</span>}
         </div>
-        <div className="flex items-center gap-1">
-          <button onClick={onMoveUp} disabled={index === 0} className="p-1 text-gray-400 hover:text-pokemon-red disabled:opacity-30" title="Subir"><ChevronUp className="w-4 h-4" /></button>
-          <button onClick={onMoveDown} disabled={index === 5} className="p-1 text-gray-400 hover:text-pokemon-red" title="Bajar"><ChevronDown className="w-4 h-4" /></button>
-          <button onClick={onEdit} className="p-1 text-gray-400 hover:text-pokemon-blue" title="Editar"><Edit className="w-4 h-4" /></button>
-          <button onClick={onMoveToBox} className="p-1 text-gray-400 hover:text-pokemon-blue" title="Enviar a Caja"><Box className="w-4 h-4" /></button>
-          <button onClick={onRemove} className="p-1 text-gray-400 hover:text-pokemon-red" title="Eliminar"><Trash2 className="w-4 h-4" /></button>
+        <div className="flex items-center gap-1.5 flex-shrink-0 ml-2">
+          <button onClick={onMoveUp} disabled={index === 0} className="p-1.5 text-gray-400 hover:text-pokemon-red disabled:opacity-30 rounded-lg hover:bg-gray-100 transition-colors" title="Subir"><ChevronUp className="w-4 h-4" /></button>
+          <button onClick={onMoveDown} disabled={index === 5} className="p-1.5 text-gray-400 hover:text-pokemon-red rounded-lg hover:bg-gray-100 transition-colors" title="Bajar"><ChevronDown className="w-4 h-4" /></button>
+          <button onClick={onEdit} className="p-1.5 text-gray-400 hover:text-pokemon-blue rounded-lg hover:bg-gray-100 transition-colors" title="Editar"><Edit className="w-4 h-4" /></button>
+          <button onClick={onMoveToBox} className="p-1.5 text-gray-400 hover:text-pokemon-blue rounded-lg hover:bg-gray-100 transition-colors" title="Enviar a Caja"><Box className="w-4 h-4" /></button>
+          <button onClick={onRemove} className="p-1.5 text-gray-400 hover:text-pokemon-red rounded-lg hover:bg-gray-100 transition-colors" title="Eliminar"><Trash2 className="w-4 h-4" /></button>
         </div>
       </div>
 
@@ -546,6 +569,11 @@ function EditPokemonModal({ pokemon, onClose, onSave }: any) {
   const [level, setLevel] = useState(pokemon.level);
   const [heldItem, setHeldItem] = useState(pokemon.heldItem || '');
 
+  // Recalcular HP cuando cambia el nivel
+  const newMaxHP = calculateMaxHP(level, pokemon.defense);
+  const hpRatio = pokemon.hp.max > 0 ? pokemon.hp.current / pokemon.hp.max : 1;
+  const newCurrentHP = Math.round(newMaxHP * hpRatio);
+
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl max-w-md w-full p-6">
@@ -584,7 +612,7 @@ function EditPokemonModal({ pokemon, onClose, onSave }: any) {
           <button onClick={onClose} className="flex-1 px-4 py-2 border border-gray-300 rounded-xl font-semibold hover:bg-gray-50">
             Cancelar
           </button>
-          <button onClick={() => { onSave({ name: nickname, level, heldItem: heldItem || undefined }); onClose(); }} className="flex-1 px-4 py-2 bg-pokemon-red text-white rounded-xl font-semibold hover:bg-pokemon-red/90">
+          <button onClick={() => { onSave({ name: nickname, level, heldItem: heldItem || undefined, hp: { current: newCurrentHP, max: newMaxHP } }); onClose(); }} className="flex-1 px-4 py-2 bg-pokemon-red text-white rounded-xl font-semibold hover:bg-pokemon-red/90">
             Guardar
           </button>
         </div>

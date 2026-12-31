@@ -8,6 +8,14 @@ import type { PokemonData } from '../data/pokemon';
 import { getActiveProfile } from '../db';
 import { getPokemonSprite } from '../utils/sprites';
 
+// Calcular HP máximo según nivel y defensa (regla del juego)
+function calculateMaxHP(level: number, defense: number): number {
+  const baseHP = 15;
+  const hpPerLevel = 3;
+  const defenseBonus = Math.floor((defense - 10) / 2);
+  return baseHP + (level - 5) * hpPerLevel + defenseBonus * level;
+}
+
 export function Box() {
   const [box, setBox] = useState<PokemonInBox[]>([]);
   const [pokemonData, setPokemonData] = useState<PokemonData[]>([]);
@@ -63,6 +71,10 @@ export function Box() {
       alert('El equipo está lleno (máx 6).');
       return;
     }
+    // Recalcular HP al mover al equipo (por si cambió de nivel)
+    const maxHP = calculateMaxHP(p.level, p.defense);
+    const hpRatio = p.hp.max > 0 ? p.hp.current / p.hp.max : 1;
+    const currentHP = Math.round(maxHP * hpRatio);
     // Mover a equipo
     await db.box.delete(p.id!);
     await db.team.add({
@@ -72,7 +84,7 @@ export function Box() {
       name: p.name,
       speciesName: p.speciesName,
       level: p.level,
-      hp: p.hp,
+      hp: { current: currentHP, max: maxHP },
       defense: p.defense,
       moves: p.moves,
       status: p.status,
@@ -123,7 +135,7 @@ export function Box() {
       </div>
 
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
           {filteredBox.map(p => {
             const species = pokemonData.find(sp => sp.id === p.pokemonId);
             return (
@@ -207,35 +219,35 @@ function BoxPokemonCard({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onS
           autoFocus
         />
         <div className="flex gap-1 mt-2">
-          <button onClick={() => onSaveEdit({ level: pokemon.level + 1 })} className="flex-1 text-xs py-1 bg-pokemon-green text-white rounded">+Nv</button>
-          <button onClick={() => onSaveEdit({ level: Math.max(1, pokemon.level - 1) })} className="flex-1 text-xs py-1 bg-pokemon-red text-white rounded">-Nv</button>
+          <button onClick={() => onSaveEdit({ level: pokemon.level + 1, hp: { current: calculateMaxHP(pokemon.level + 1, pokemon.defense), max: calculateMaxHP(pokemon.level + 1, pokemon.defense) } })} className="flex-1 text-xs py-1 bg-pokemon-green text-white rounded">+Nv</button>
+          <button onClick={() => onSaveEdit({ level: Math.max(1, pokemon.level - 1), hp: { current: calculateMaxHP(Math.max(1, pokemon.level - 1), pokemon.defense), max: calculateMaxHP(Math.max(1, pokemon.level - 1), pokemon.defense) } })} className="flex-1 text-xs py-1 bg-pokemon-red text-white rounded">-Nv</button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-3 hover:shadow-md transition-shadow">
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-3 hover:shadow-md transition-shadow min-h-[140px]">
       <div className="flex items-start justify-between mb-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <img
             src={spriteUrl}
             alt={pokemon.speciesName}
-            className="w-10 h-10 image-rendering-pixelated object-contain"
+            className="w-10 h-10 image-rendering-pixelated object-contain flex-shrink-0"
             onError={(e) => {
               (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.pokemonId}.png`;
             }}
           />
-          <div>
-            <div className="font-semibold text-gray-900">{pokemon.name}</div>
-            {pokemon.name !== pokemon.speciesName && <div className="text-xs text-gray-500">{pokemon.speciesName}</div>}
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold text-gray-900 truncate">{pokemon.name}</div>
+            {pokemon.name !== pokemon.speciesName && <div className="text-xs text-gray-500 truncate">{pokemon.speciesName}</div>}
             <div className="text-xs text-gray-400">#{pokemon.pokemonId.toString().padStart(4, '0')}</div>
           </div>
         </div>
-        <div className="flex gap-1">
-          <button onClick={onMoveToTeam} className="p-1 text-pokemon-blue hover:bg-pokemon-blue/10 rounded" title="Al equipo">↑</button>
-          <button onClick={onEdit} className="p-1 text-gray-400 hover:text-pokemon-blue" title="Editar">✎</button>
-          <button onClick={onRelease} className="p-1 text-gray-400 hover:text-pokemon-red" title="Liberar">🗑</button>
+        <div className="flex gap-1.5 flex-shrink-0 ml-2">
+          <button onClick={onMoveToTeam} className="p-1.5 text-pokemon-blue hover:bg-pokemon-blue/10 rounded-lg transition-colors" title="Al equipo">↑</button>
+          <button onClick={onEdit} className="p-1.5 text-gray-400 hover:text-pokemon-blue rounded-lg hover:bg-gray-100 transition-colors" title="Editar">✎</button>
+          <button onClick={onRelease} className="p-1.5 text-gray-400 hover:text-pokemon-red rounded-lg hover:bg-gray-100 transition-colors" title="Liberar">🗑</button>
         </div>
       </div>
 
@@ -266,6 +278,8 @@ function BoxPokemonCard({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onS
 function BoxPokemonRow({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSaveEdit, useAnimatedSprites = true }: any) {
   const spriteUrl = getPokemonSprite(pokemon.pokemonId, { animated: useAnimatedSprites });
   if (editing) {
+    const [editLevel, setEditLevel] = useState(pokemon.level);
+    const newMaxHP = calculateMaxHP(editLevel, pokemon.defense);
     return (
       <div className="p-2 bg-pokemon-red/5">
         <input
@@ -277,32 +291,35 @@ function BoxPokemonRow({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSa
         />
         <input
           type="number"
-          defaultValue={pokemon.level}
-          onBlur={e => onSaveEdit({ level: parseInt(e.target.value) })}
+          value={editLevel}
+          onChange={e => setEditLevel(parseInt(e.target.value) || 1)}
           className="px-2 py-1 border border-gray-300 rounded text-sm"
         />
-        <button onClick={() => onSaveEdit({})} className="col-span-2 text-xs py-1 bg-pokemon-green text-white rounded">Guardar</button>
+        <div className="col-span-2 text-xs text-gray-500">PS máx: {newMaxHP}</div>
+        <button onClick={() => onSaveEdit({ level: editLevel, hp: { current: newMaxHP, max: newMaxHP } })} className="col-span-2 text-xs py-1 bg-pokemon-green text-white rounded">Guardar</button>
       </div>
     );
   }
 
   return (
-    <div className="p-3 hover:bg-gray-50 grid grid-cols-12 gap-2 items-center">
-      <div className="col-span-2 flex items-center gap-2">
+    <div className="p-3 hover:bg-gray-50 grid grid-cols-12 gap-2 items-center min-h-[48px]">
+      <div className="col-span-3 flex items-center gap-2 min-w-0">
         <img
           src={spriteUrl}
           alt={pokemon.speciesName}
-          className="w-8 h-8 image-rendering-pixelated object-contain"
+          className="w-8 h-8 image-rendering-pixelated object-contain flex-shrink-0"
           onError={(e) => {
             (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.pokemonId}.png`;
           }}
         />
-        <span className="font-medium text-gray-900">{pokemon.name}</span>
-        {pokemon.name !== pokemon.speciesName && <span className="text-xs text-gray-500">({pokemon.speciesName})</span>}
+        <div className="min-w-0">
+          <span className="font-medium text-gray-900 truncate block">{pokemon.name}</span>
+          {pokemon.name !== pokemon.speciesName && <span className="text-xs text-gray-500 truncate block">({pokemon.speciesName})</span>}
+        </div>
       </div>
-      <div className="text-center text-sm">{pokemon.level}</div>
+      <div className="text-center text-sm">Nv.{pokemon.level}</div>
       <div className="text-center text-sm">{pokemon.hp.current}/{pokemon.hp.max}</div>
-      <div className="text-center text-sm">{pokemon.defense}</div>
+      <div className="text-center text-sm">Def {pokemon.defense}</div>
       <div className="col-span-2 text-xs text-gray-500 truncate">
         {pokemon.moves.slice(0, 2).map((m: any) => m.name).join(', ') || '—'}
       </div>
@@ -316,10 +333,10 @@ function BoxPokemonRow({ pokemon, onRelease, onMoveToTeam, onEdit, editing, onSa
       <div className="col-span-2 text-xs text-gray-500">
         {new Date(pokemon.caughtAt).toLocaleDateString()}
       </div>
-      <div className="col-span-2 flex gap-1 justify-end">
-        <button onClick={onMoveToTeam} className="px-2 py-1 text-xs bg-pokemon-blue text-white rounded hover:bg-pokemon-blue/90">Equipo</button>
-        <button onClick={onEdit} className="px-2 py-1 text-xs border border-gray-300 rounded hover:bg-gray-50">Editar</button>
-        <button onClick={onRelease} className="px-2 py-1 text-xs text-pokemon-red hover:bg-pokemon-red/10 rounded">Liberar</button>
+      <div className="col-span-2 flex gap-1.5 justify-end">
+        <button onClick={onMoveToTeam} className="px-2.5 py-1 text-xs bg-pokemon-blue text-white rounded hover:bg-pokemon-blue/90">Equipo</button>
+        <button onClick={onEdit} className="px-2.5 py-1 text-xs border border-gray-300 rounded hover:bg-gray-50">Editar</button>
+        <button onClick={onRelease} className="px-2.5 py-1 text-xs text-pokemon-red hover:bg-pokemon-red/10 rounded">Liberar</button>
       </div>
     </div>
   );
