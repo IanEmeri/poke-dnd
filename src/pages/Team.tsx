@@ -35,6 +35,7 @@ export function Team() {
   const [activeTeamId, setActiveTeamId] = useState<number | null>(null);
   const [showTeamManager, setShowTeamManager] = useState(false);
   const [newTeamName, setNewTeamName] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
 
   const useAnimatedSprites = profile?.settings?.useAnimatedSprites ?? true;
   const backgroundImage = profile?.backgrounds?.team;
@@ -42,26 +43,38 @@ export function Team() {
   // Cargar perfil y equipo
   useEffect(() => {
     const loadData = async () => {
-      const profile = await getActiveProfile();
-      if (profile) setProfile(profile);
-      const profileId = profile?.id || 1;
-      const data = await loadPokemonData();
-      setPokemonData(data);
-      const setups = await db.teamSetups.where({ profileId }).toArray();
-      const active = setups.find(s => s.isActive);
-      if (active) {
-        setActiveTeamId(active.id!);
-        const t = await db.team.where({ profileId, teamId: active.id }).toArray();
-        setTeam(t.sort((a, b) => a.slot - b.slot));
+      setIsLoading(true);
+      try {
+        const profile = await getActiveProfile();
+        if (profile) setProfile(profile);
+        const profileId = profile?.id || 1;
+        const data = await loadPokemonData();
+        setPokemonData(data);
+        const setups = await db.teamSetups.where({ profileId }).toArray();
+        const active = setups.find(s => s.isActive);
+        if (active) {
+          setActiveTeamId(active.id!);
+          const t = await db.team.where({ profileId, teamId: active.id }).toArray();
+          setTeam(t.sort((a, b) => a.slot - b.slot));
+        } else if (setups.length > 0) {
+          // Si no hay activo pero hay equipos, activar el primero
+          const first = setups[0];
+          await db.teamSetups.update(first.id!, { isActive: true });
+          setActiveTeamId(first.id!);
+          const t = await db.team.where({ profileId, teamId: first.id }).toArray();
+          setTeam(t.sort((a, b) => a.slot - b.slot));
+        }
+        setTeamSetups(setups);
+      } finally {
+        setIsLoading(false);
       }
-      setTeamSetups(setups);
     };
     loadData();
   }, []);
 
   // Recargar equipo cuando cambia el teamId activo
   useEffect(() => {
-    if (activeTeamId) {
+    if (activeTeamId && !isLoading) {
       const loadTeamData = async () => {
         const profile = await getActiveProfile();
         const profileId = profile?.id || 1;
@@ -70,13 +83,17 @@ export function Team() {
       };
       loadTeamData();
     }
-  }, [activeTeamId]);
+  }, [activeTeamId, isLoading]);
 
   // Guardar cambios en equipo
   const saveTeam = async (newTeam: PokemonInTeam[], teamId?: number) => {
     const profile = await getActiveProfile();
     const profileId = profile?.id || 1;
-    const targetTeamId = teamId || activeTeamId || 1;
+    const targetTeamId = teamId || activeTeamId;
+    if (!targetTeamId) {
+      console.warn('saveTeam: no targetTeamId available, skipping save');
+      return;
+    }
     await db.team.where({ profileId, teamId: targetTeamId }).delete();
     await db.team.bulkPut(newTeam.map((p, i) => ({ ...p, profileId, teamId: targetTeamId, slot: i })));
     const t = await db.team.where({ profileId, teamId: targetTeamId }).toArray();
@@ -147,9 +164,31 @@ export function Team() {
     const species = pokemonData.find(p => p.id === pkmn.id)!;
     const conMod = profile ? Math.floor((profile.attributes.con - 10) / 2) : 0;
     const maxHP = calculateMaxHP(5, conMod);
+    // Asegurar que hay un teamId activo
+    let targetTeamId = activeTeamId;
+    if (!targetTeamId) {
+      const setups = await db.teamSetups.where({ profileId }).toArray();
+      const active = setups.find(s => s.isActive);
+      if (active) {
+        targetTeamId = active.id!;
+      } else if (setups.length > 0) {
+        targetTeamId = setups[0].id!;
+        await db.teamSetups.update(targetTeamId, { isActive: true });
+      } else {
+        // Crear equipo por defecto
+        targetTeamId = await db.teamSetups.add({
+          profileId,
+          name: 'Equipo 1',
+          isActive: true,
+          createdAt: new Date(),
+        });
+        setTeamSetups([...setups, { id: targetTeamId, profileId, name: 'Equipo 1', isActive: true, createdAt: new Date() }]);
+      }
+      setActiveTeamId(targetTeamId);
+    }
     const newMon: PokemonInTeam = {
       profileId,
-      teamId: activeTeamId || 1,
+      teamId: targetTeamId,
       pokemonId: pkmn.id,
       name: nickname || pkmn.nombre,
       speciesName: pkmn.nombre,
