@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
-  base: '/poke-dnd/',
+  base: './',
   plugins: [
     react(),
     tailwindcss(),
@@ -19,8 +19,8 @@ export default defineConfig({
         background_color: '#FFFFFF',
         display: 'standalone',
         orientation: 'portrait',
-        scope: '/poke-dnd/',
-        start_url: '/poke-dnd/',
+        scope: './',
+        start_url: './',
         icons: [
           {
             src: 'pwa-192.png',
