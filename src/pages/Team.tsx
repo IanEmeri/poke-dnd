@@ -33,18 +33,20 @@ export function Team() {
 
   // Cargar perfil y equipo
   useEffect(() => {
-    getActiveProfile().then(p => {
-      if (p) setProfile(p);
-    });
     const loadData = async () => {
-      const t = await db.team.toArray();
-      setTeam(t.sort((a, b) => a.slot - b.slot));
+      const profile = await getActiveProfile();
+      if (profile) setProfile(profile);
+      const profileId = profile?.id || 1;
       const data = await loadPokemonData();
       setPokemonData(data);
-      const setups = await db.teamSetups.toArray();
-      setTeamSetups(setups.filter(s => s.isActive));
+      const setups = await db.teamSetups.where({ profileId }).toArray();
       const active = setups.find(s => s.isActive);
-      if (active) setActiveTeamId(active.id!);
+      if (active) {
+        setActiveTeamId(active.id!);
+        const t = await db.team.where({ profileId, teamId: active.id }).toArray();
+        setTeam(t.sort((a, b) => a.slot - b.slot));
+      }
+      setTeamSetups(setups);
     };
     loadData();
   }, []);
@@ -73,8 +75,8 @@ export function Team() {
     for (const other of others) {
       await db.teamSetups.update(other.id!, { isActive: false });
     }
-    const setups = await db.teamSetups.toArray();
-    setTeamSetups(setups.filter(s => s.isActive || s.id === teamId));
+    const setups = await db.teamSetups.where({ profileId }).toArray();
+    setTeamSetups(setups);
   };
 
   const createTeamSetup = async () => {
@@ -92,7 +94,7 @@ export function Team() {
       isActive: true,
       createdAt: new Date(),
     });
-    const setups = await db.teamSetups.toArray();
+    const setups = await db.teamSetups.where({ profileId }).toArray();
     setTeamSetups(setups);
     setActiveTeamId(id);
     setNewTeamName('');
@@ -105,7 +107,7 @@ export function Team() {
     const profileId = profile?.id || 1;
     await db.team.where({ profileId, teamId }).delete();
     await db.teamSetups.delete(teamId);
-    const setups = await db.teamSetups.toArray();
+    const setups = await db.teamSetups.where({ profileId }).toArray();
     setTeamSetups(setups);
     if (activeTeamId === teamId) {
       const next = setups[0];
