@@ -204,29 +204,30 @@ export function Profile() {
                   </div>
                 )}
               </div>
-              <label className="cursor-pointer">
+              <div className="flex flex-col items-center gap-2">
                 <input
+                  id="avatar-upload"
                   type="file"
                   accept="image/*"
                   onChange={handleAvatarUpload}
                   className="sr-only"
                 />
-                <button type="button" className="inline-flex items-center gap-2 px-4 py-2 bg-pokemon-red text-white rounded-xl font-semibold hover:bg-pokemon-red/90">
+                <label htmlFor="avatar-upload" className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-pokemon-red text-white rounded-xl font-semibold hover:bg-pokemon-red/90">
                   <Camera className="w-4 h-4" />
                   {avatarPreview ? 'Cambiar' : 'Subir foto'}
-                </button>
-              </label>
-              {avatarPreview && (
-                <button onClick={async () => {
-                  if (profile) {
-                    await updateProfile({ ...profile, avatarUrl: undefined });
-                    setProfile({ ...profile, avatarUrl: undefined });
-                    setAvatarPreview(null);
-                  }
-                }} className="mt-2 text-sm text-pokemon-red hover:underline">
-                  Eliminar avatar
-                </button>
-              )}
+                </label>
+                {avatarPreview && (
+                  <button onClick={async () => {
+                    if (profile) {
+                      await updateProfile({ ...profile, avatarUrl: undefined });
+                      setProfile({ ...profile, avatarUrl: undefined });
+                      setAvatarPreview(null);
+                    }
+                  }} className="text-sm text-pokemon-red hover:underline">
+                    Eliminar avatar
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Configuración de sprites */}
@@ -300,6 +301,7 @@ export function Profile() {
               {(['team', 'box', 'pokedex'] as const).map(page => {
                 const label = page === 'team' ? 'Equipo' : page === 'box' ? 'Caja' : 'Pokédex';
                 const preview = backgroundPreviews[page];
+                const inputId = `bg-upload-${page}`;
                 return (
                   <div key={page} className="bg-white p-4 rounded-xl border border-gray-200">
                     <div className="font-medium text-gray-900 mb-2">{label}</div>
@@ -312,26 +314,27 @@ export function Profile() {
                         </div>
                       )}
                     </div>
-                    <label className="cursor-pointer block">
+                    <div className="flex flex-col items-center gap-2">
                       <input
+                        id={inputId}
                         type="file"
                         accept="image/*"
                         onChange={(e) => handleBackgroundUpload(page, e)}
                         className="sr-only"
                       />
-                      <button type="button" className="w-full px-3 py-2 bg-gray-100 text-gray-700 rounded-lg font-medium hover:bg-gray-200 transition-colors flex items-center justify-center gap-2">
+                      <label htmlFor={inputId} className="cursor-pointer w-full px-3 py-2 bg-gray-100 text-gray-700 rounded-lg font-medium hover:bg-gray-200 transition-colors flex items-center justify-center gap-2">
                         <Image className="w-4 h-4" />
                         {preview ? 'Cambiar' : 'Subir imagen'}
-                      </button>
-                    </label>
-                    {preview && (
-                      <button
-                        onClick={() => removeBackground(page)}
-                        className="w-full mt-2 px-3 py-1 text-sm text-pokemon-red hover:underline"
-                      >
-                        Eliminar fondo
-                      </button>
-                    )}
+                      </label>
+                      {preview && (
+                        <button
+                          onClick={() => removeBackground(page)}
+                          className="w-full px-3 py-1 text-sm text-pokemon-red hover:underline"
+                        >
+                          Eliminar fondo
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
