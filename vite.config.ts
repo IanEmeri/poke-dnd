@@ -42,7 +42,17 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'pokemon-sprites',
-              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              expiration: { maxEntries: 1000, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/play\.pokemonshowdown\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'showdown-sprites',
+              expiration: { maxEntries: 1000, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
             },
           },
         ],

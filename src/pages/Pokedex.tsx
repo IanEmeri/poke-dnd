@@ -130,7 +130,7 @@ export function Pokedex() {
       {/* Grid/List */}
       {viewMode === 'grid' ? (
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          {filtered.map(p => {
+          {filtered.slice(0, 48).map(p => {
             const entry = getEntry(p.id);
             return (
               <PokedexCard
@@ -143,6 +143,11 @@ export function Pokedex() {
               />
             );
           })}
+          {filtered.length > 48 && (
+            <div className="col-span-full text-center py-4 text-sm text-[#7C5A3B]">
+              Mostrando 48 de {filtered.length} criaturas. Usa la búsqueda para encontrar específicas.
+            </div>
+          )}
         </div>
       ) : (
         <div className="bg-[#F4E4BC] rounded border-2 border-[#A0522D] overflow-hidden">
@@ -205,13 +210,14 @@ function PokedexCard({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: 
         </button>
       </div>
 
-      <div className="text-center w-full">
-        <div className="my-2 relative">
+      <div className="text-center w-full min-h-[120px]">
+        <div className="my-2 relative min-h-[96px]">
           {caught ? (
             <img
               src={spriteUrl}
               alt={pokemon.nombre}
               className="w-24 h-24 mx-auto image-rendering-pixelated object-contain"
+              loading="lazy"
               onError={(e) => {
                 // Fallback a sprite estático si falla el animado
                 (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.id}.png`;
@@ -222,6 +228,7 @@ function PokedexCard({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: 
               src={silhouetteUrl}
               alt="??"
               className="w-24 h-24 mx-auto brightness-0 contrast-200 opacity-30 image-rendering-pixelated object-contain"
+              loading="lazy"
               onError={(e) => {
                 (e.target as HTMLImageElement).src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.id}.png`;
               }}
