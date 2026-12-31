@@ -6,6 +6,7 @@ import type { PokemonData } from '../data/pokemon';
 import { db } from '../db';
 import type { PokedexEntry } from '../db';
 import { getActiveProfile } from '../db';
+import { getPokemonSprite, getSilhouetteSprite } from '../utils/sprites';
 
 export function Pokedex() {
   const [pokemonData, setPokemonData] = useState<PokemonData[]>([]);
@@ -183,6 +184,8 @@ export function Pokedex() {
 function PokedexCard({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: any) {
   const seen = entry?.seen ?? false;
   const caught = entry?.caught ?? false;
+  const spriteUrl = getPokemonSprite(pokemon.id, { animated: true });
+  const silhouetteUrl = getSilhouetteSprite(pokemon.id);
 
   return (
     <div
@@ -203,8 +206,12 @@ function PokedexCard({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: 
       </div>
 
       <div className="text-center w-full">
-        <div className={clsx('text-4xl my-2 filter transition-all', caught ? '' : 'brightness-0 contrast-200 opacity-30')}>
-          {getSpriteEmoji(pokemon.id)}
+        <div className="my-2 relative">
+          {caught ? (
+            <img src={spriteUrl} alt={pokemon.nombre} className="w-24 h-24 mx-auto image-rendering-pixelated" />
+          ) : (
+            <img src={silhouetteUrl} alt="??" className="w-24 h-24 mx-auto brightness-0 contrast-200 opacity-30 image-rendering-pixelated" />
+          )}
         </div>
         <div className={clsx('font-serif font-bold text-sm truncate', caught ? 'text-[#2D2D2D]' : 'text-gray-400')}>
           {caught ? pokemon.nombre : '???'}
@@ -224,12 +231,18 @@ function PokedexCard({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: 
 function PokedexRow({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: any) {
   const seen = entry?.seen ?? false;
   const caught = entry?.caught ?? false;
+  const spriteUrl = getPokemonSprite(pokemon.id, { animated: true });
+  const silhouetteUrl = getSilhouetteSprite(pokemon.id);
 
   return (
     <div onClick={onClick} className={clsx('p-3 grid grid-cols-12 gap-2 items-center cursor-pointer hover:bg-[#F4E4BC]', caught ? '' : 'opacity-70')}>
       <div className="col-span-2 font-mono text-sm text-[#7C5A3B]">#{pokemon.id.toString().padStart(4, '0')}</div>
       <div className="col-span-4 flex items-center gap-2">
-        <span className={clsx('text-2xl', caught ? '' : 'brightness-0 contrast-200 opacity-30')}>{getSpriteEmoji(pokemon.id)}</span>
+        {caught ? (
+          <img src={spriteUrl} alt={pokemon.nombre} className="w-10 h-10 image-rendering-pixelated" />
+        ) : (
+          <img src={silhouetteUrl} alt="??" className="w-10 h-10 brightness-0 contrast-200 opacity-30 image-rendering-pixelated" />
+        )}
         <span className={clsx('font-serif font-semibold', caught ? 'text-[#2D2D2D]' : 'text-gray-500')}>{caught ? pokemon.nombre : '???'}</span>
       </div>
       <div className="col-span-3 text-sm">
@@ -244,12 +257,14 @@ function PokedexRow({ pokemon, entry, onToggleSeen, onToggleCaught, onClick }: a
 }
 
 function PokedexDetailModal({ pokemon, onClose }: any) {
+  const animatedUrl = getPokemonSprite(pokemon.id, { animated: true });
+
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4 font-serif">
       <div className="bg-[#FDF6E2] border-4 border-[#8B5A2B] rounded-lg max-w-xl w-full max-h-[85vh] flex flex-col shadow-2xl">
         <div className="p-4 border-b-2 border-[#8B5A2B] flex justify-between items-center bg-[#F4E4BC]">
           <div className="flex items-center gap-3">
-            <span className="text-4xl">{getSpriteEmoji(pokemon.id)}</span>
+            <img src={animatedUrl} alt={pokemon.nombre} className="w-20 h-20 image-rendering-pixelated" />
             <div>
               <h2 className="text-xl font-bold text-[#5C2C16]">{pokemon.nombre}</h2>
               <div className="text-xs text-[#7C5A3B]">Nº {pokemon.id.toString().padStart(4, '0')} • Generación {pokemon.gen} • Etapa {pokemon.etapa}/{pokemon.total_etapas}</div>
@@ -282,7 +297,7 @@ function PokedexDetailModal({ pokemon, onClose }: any) {
             <div className="space-y-2">
               {pokemon.evoluciones.map((evo: any, i: number) => (
                 <div key={i} className="flex items-center gap-3 p-3 bg-[#FCF9F0] border border-[#D2B48C] rounded">
-                  <span className="text-2xl">{getSpriteEmoji(evo.target_id)}</span>
+                  <img src={getPokemonSprite(evo.target_id, { animated: true })} alt={evo.target_name} className="w-12 h-12 image-rendering-pixelated" />
                   <div className="flex-1">
                     <div className="font-bold">{evo.target_name}</div>
                     <div className="text-xs text-[#7C5A3B]">
@@ -300,9 +315,4 @@ function PokedexDetailModal({ pokemon, onClose }: any) {
       </div>
     </div>
   );
-}
-
-function getSpriteEmoji(id: number): string {
-  const emojis = ['🌱','🦎','🔥','💧','⚡','🌿','🐛','🦋','🐦','🐭','🐍','🐴','🐑','🐒','🐔','🦅','🦁','🐺','🐰','🐷','🐸','🐙','🐘','🦏','🦒','🦓','🦍','🦧','🦣','🦥','🦦','🦨','🦩','🦚','🦜','🦢'];
-  return emojis[id % emojis.length] || '🛡️';
 }

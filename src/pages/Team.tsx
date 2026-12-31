@@ -6,6 +6,7 @@ import { loadPokemonData } from '../data/pokemon';
 import type { PokemonData } from '../data/pokemon';
 import { db } from '../db';
 import type { PokemonInTeam } from '../db';
+import { getPokemonSprite } from '../utils/sprites';
 
 const STAT_LABELS = {
   attack: 'ATQ Fís',
@@ -242,12 +243,14 @@ function TeamPokemonCard({
 }: any) {
   const hpPercent = (pokemon.hp.current / pokemon.hp.max) * 100;
   const hpColor = hpPercent > 50 ? 'bg-pokemon-green' : hpPercent > 20 ? 'bg-pokemon-yellow' : 'bg-pokemon-red';
+  const spriteUrl = getPokemonSprite(pokemon.pokemonId, { animated: true });
 
   return (
     <div className={clsx('bg-white rounded-2xl border shadow-sm overflow-hidden', isActive && 'ring-2 ring-pokemon-red')}>
       {/* Header */}
       <div className={clsx('px-4 py-3 flex items-center justify-between', isActive ? 'bg-pokemon-red/10' : 'bg-gray-50')}>
         <div className="flex items-center gap-2">
+          <img src={spriteUrl} alt={pokemon.speciesName} className="w-10 h-10 image-rendering-pixelated" />
           <span className="text-sm font-bold text-pokemon-red">{index + 1}</span>
           <span className="font-semibold text-gray-900">{pokemon.name}</span>
           {pokemon.name !== pokemon.speciesName && (

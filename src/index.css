@@ -6,7 +6,7 @@
   --color-medieval-stone: #4A4A4A;
   --color-medieval-gold: #B8860B;
 
-  --color-pokemon-red: #8B0000; /* Rojo más oscuro/sangre */
+  --color-pokemon-red: #8B0000;
   --color-pokemon-blue: #000080;
   --color-pokemon-yellow: #B8860B;
   --color-pokemon-green: #2E8B57;
@@ -23,4 +23,10 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+}
+
+/* Pixel art rendering for Pokémon sprites */
+.image-rendering-pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
