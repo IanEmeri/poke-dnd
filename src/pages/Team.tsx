@@ -27,28 +27,36 @@ export function Team() {
     getActiveProfile().then(p => {
       if (p) setProfile(p);
     });
-    db.team.where('profileId').equals(1).toArray().then(t => {
+    const loadData = async () => {
+      const t = await db.team.toArray();
       setTeam(t.sort((a, b) => a.slot - b.slot));
-    });
-    loadPokemonData().then(setPokemonData);
+      const data = await loadPokemonData();
+      setPokemonData(data);
+    };
+    loadData();
   }, []);
 
   // Guardar cambios en equipo
   const saveTeam = async (newTeam: PokemonInTeam[]) => {
-    await db.team.where('profileId').equals(1).delete();
-    await db.team.bulkPut(newTeam.map((p, i) => ({ ...p, profileId: 1, slot: i })));
-    setTeam(newTeam.sort((a, b) => a.slot - b.slot));
+    const profile = await getActiveProfile();
+    const profileId = profile?.id || 1;
+    await db.team.clear();
+    await db.team.bulkPut(newTeam.map((p, i) => ({ ...p, profileId, slot: i })));
+    const t = await db.team.toArray();
+    setTeam(t.sort((a, b) => a.slot - b.slot));
   };
 
   const addPokemon = async (pkmn: PokemonData, nickname?: string) => {
+    const profile = await getActiveProfile();
+    const profileId = profile?.id || 1;
     const species = pokemonData.find(p => p.id === pkmn.id)!;
     const newMon: PokemonInTeam = {
-      profileId: 1,
+      profileId,
       pokemonId: pkmn.id,
       name: nickname || pkmn.nombre,
       speciesName: pkmn.nombre,
       level: 5,
-      hp: { current: 15 + (species.defensa === 10 ? 0 : 0), max: 15 }, // Simplificado
+      hp: { current: 15 + (species.defensa === 10 ? 0 : 0), max: 15 },
       defense: species.defensa,
       moves: [],
       statStages: { attack: 0, specialAttack: 0, defense: 0, speed: 0 },
@@ -59,7 +67,7 @@ export function Team() {
     await saveTeam([...team, newMon]);
 
     // Marcar como visto y capturado en la Pokédex automáticamente
-    const entry = await db.pokedex.where({ profileId: 1, pokemonId: pkmn.id }).first();
+    const entry = await db.pokedex.where({ profileId, pokemonId: pkmn.id }).first();
     if (entry) {
       await db.pokedex.update(entry.id!, {
         seen: true,
@@ -70,7 +78,7 @@ export function Team() {
       });
     } else {
       await db.pokedex.add({
-        profileId: 1,
+        profileId,
         pokemonId: pkmn.id,
         seen: true,
         caught: true,

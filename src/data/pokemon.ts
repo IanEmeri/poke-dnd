@@ -36,7 +36,7 @@ let pokemonCache: PokemonData[] | null = null;
 
 export async function loadPokemonData(): Promise<PokemonData[]> {
   if (pokemonCache) return pokemonCache;
-  const res = await fetch('/pokemon-data.json');
+  const res = await fetch('./pokemon-data.json');
   pokemonCache = await res.json();
   return pokemonCache!;
 }
