@@ -10,7 +10,7 @@ import './index.css';
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename="/poke-dnd">
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
